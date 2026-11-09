@@ -2328,6 +2328,8 @@ $this->db->insert('rescheduled_payments',$data);
 	// get all
 	function get_all($status)
 	{
+		$this->load->model('Sales_agent_customers_model');
+		$this->Sales_agent_customers_model->restrict_loans('loan');
 
 		$this->db->select("*")
 			->from($this->table)
@@ -2731,6 +2733,8 @@ function get_all_recomended_edit_loan()
     }
 	function get_filter($user,$product,$status,$from,$to)
 	{
+		$this->load->model('Sales_agent_customers_model');
+		$this->Sales_agent_customers_model->restrict_loans('loan');
 
 		$this->db->select("*,employees.Firstname as efname, employees.Lastname as elname")
 			->from($this->table)

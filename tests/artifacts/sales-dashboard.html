@@ -1,0 +1,42 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="file:///C:/wamp64/www/funditsystem/admin_assets/css/app.min.css"><style>body{background:#f4f6fb}.main-content{padding:30px!important}</style></head><body><link rel="stylesheet" href="file:///C:/wamp64/www/funditsystem/admin_assets/css/sales-workspace.css?v=3">
+<div class="main-content sales-workspace">
+    <div class="sales-hero"><h2>Hi, James</h2><span class="sales-live">● Live</span></div>
+    <div class="sales-toolbar">
+    <a class="btn btn-success" href="http://localhost/funditsystem/individual_customers/create">+ Individual</a>
+    <a class="btn btn-outline-primary" href="http://localhost/funditsystem/corporate_customers/create">+ Corporate</a>
+    <a class="btn btn-light" href="http://localhost/funditsystem/Individual_customers">Individuals</a>
+    <a class="btn btn-light" href="http://localhost/funditsystem/corporate_customers/index">Corporates</a>
+    <a class="btn btn-light" href="http://localhost/funditsystem/loan/track">Loans</a>
+    </div>
+    <div id="sales-dashboard">
+    <p class="sales-freshness">Updated 05:35</p>
+    <div class="row sales-metrics">
+                <div class="col-6 col-lg-3"><div class="card card-body"><span>Customers</span><h3>61</h3><small>58 individual · 3 corporate</small></div></div>        <div class="col-6 col-lg-3"><div class="card card-body"><span>Awaiting approval</span><h3>2</h3></div></div>        <div class="col-6 col-lg-3"><div class="card card-body"><span>Approved</span><h3>57</h3></div></div>        <div class="col-6 col-lg-3"><div class="card card-body"><span>Rejected</span><h3>2</h3></div></div>    </div>
+        <h4>Loans</h4><div class="row sales-metrics">
+            <div class="col-md-3"><div class="card card-body"><small>Active</small><h3>1</h3></div></div>
+            <div class="col-md-3"><div class="card card-body"><small>Closed</small><h3>1</h3></div></div>
+    </div>
+    <div class="card card-body"><h4>Quick Stats</h4><div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Initiated principal</th><th>Total disbursed principal</th><th>Active principal</th><th>Closed principal</th><th>Outstanding (principal + accrued interest)</th></tr></thead><tbody>
+            <tr><td>ZMW</td><td>ZMW 0.00</td><td>ZMW 1,998.00</td><td>ZMW 999.00</td><td>ZMW 999.00</td><td>ZMW 1,019.00</td></tr>
+            </tbody></table></div></div>
+    <div class="card card-body"><h4>Product Active Portfolio</h4><div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Active loans</th><th>Principal</th></tr></thead><tbody>
+        <tr><td>SME</td><td>1</td><td>ZMW 999.00</td></tr>            </tbody></table></div></div>
+        </div>
+</div>
+<script>
+(function () {
+    let busy = false;
+    setInterval(async function () {
+        if (document.hidden || busy) return;
+        busy = true;
+        try {
+            const response = await fetch(location.href, {credentials:'same-origin', cache:'no-store'});
+            if (!response.ok) return;
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const dashboard = doc.getElementById('sales-dashboard');
+            if (dashboard) document.getElementById('sales-dashboard').replaceWith(dashboard);
+        } catch (error) { /* Retry next interval. */ } finally { busy = false; }
+    }, 30000);
+})();
+</script>
+</body></html>

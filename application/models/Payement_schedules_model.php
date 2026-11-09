@@ -44,7 +44,9 @@ class Payement_schedules_model extends CI_Model
         return $this->db->get($this->table)->row();
     }
 
-    public function new_pay($loan_number,$pay_number,$amount, $date, $acrued=0)
+    // Controllers that write the transfer-linked receipt pass false to avoid a
+    // second, randomly referenced repayment for the same cash movement.
+    public function new_pay($loan_number,$pay_number,$amount, $date, $acrued=0, $record_receipt=true)
 	{
         $this->db->select("*")->from($this->table);
         $this->db->where('loan_id', $loan_number);
@@ -121,7 +123,7 @@ if($is_bullet)
 			'added_by' => $this->session->userdata('user_id'),
 			'date_stamp'=> $date
 		);
-		$this->db->insert('transactions',$transaction);
+		if ($record_receipt) $this->db->insert('transactions',$transaction);
 		return true;
 	}
 	else
@@ -147,7 +149,7 @@ if($is_bullet)
 			'added_by' => $this->session->userdata('user_id'),
 			'date_stamp'=> $date
 		);
-		$this->db->insert('transactions',$transaction);
+		if ($record_receipt) $this->db->insert('transactions',$transaction);
 
 		// Do NOT close - partial payment
 		return true;
@@ -180,7 +182,7 @@ if(intval($to_pay) > intval($amount) )
                 'date_stamp'=> $date
 
             );
-            $this->db->insert('transactions',$transaction);
+            if ($record_receipt) $this->db->insert('transactions',$transaction);
             // Check if loan is fully paid and close it
             $this->check_and_close_loan_if_paid($loan_number);
             return true;
@@ -226,7 +228,7 @@ elseif(intval($amount) > intval($to_pay)) {
                         'date_stamp'=> $date
 
                     );
-                    $this->db->insert('transactions',$transaction);
+                    if ($record_receipt) $this->db->insert('transactions',$transaction);
                     return true;
                 }
                 elseif($our_amount==($lr->amount-$lr->paid_amount)){
@@ -256,7 +258,7 @@ elseif(intval($amount) > intval($to_pay)) {
                         'date_stamp'=> $date
 
                     );
-                    $this->db->insert('transactions',$transaction);
+                    if ($record_receipt) $this->db->insert('transactions',$transaction);
                     return true;
                 }
                 else{
@@ -287,7 +289,7 @@ elseif(intval($amount) > intval($to_pay)) {
                         'date_stamp'=> $date
 
                     );
-                    $this->db->insert('transactions',$transaction);
+                    if ($record_receipt) $this->db->insert('transactions',$transaction);
                 }
 
             }
@@ -328,7 +330,7 @@ elseif(intval($to_pay) === intval($amount)){
                 'date_stamp'=> $date
 
             );
-            $this->db->insert('transactions',$transaction);
+            if ($record_receipt) $this->db->insert('transactions',$transaction);
             // Check if loan is fully paid and close it
             $this->check_and_close_loan_if_paid($loan_number);
             return true;

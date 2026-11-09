@@ -592,21 +592,13 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
     <div class="loan-view-container">
         <?php
         // Calculate totals
-        $total_paid = 0;
-        foreach ($payments as $pp) {
-            if($pp->status == "PAID") {
-                $total_paid += $pp->amount;
-            }
-            if($pp->partial_paid == "YES") {
-                $total_paid += $pp->paid_amount;
-            }
-        }
+        $total_paid = $settlement_summary['total_collected'];
 
         // Determine which interest and total-amount figures to show on the cards
         if ($loan_status == 'CLOSED') {
             // Use actual interest from paid rows (computed in controller)
-            $display_interest = $total_paid_interest;
-            $display_total    = $loan_principal + $total_paid_interest;
+            $display_interest = $settlement_summary['interest_collected'];
+            $display_total    = $settlement_summary['total_collected'];
         } elseif ($calculation_type == 'Bullet Payment' && !empty($acrued['accrued_interest'])) {
             // Active bullet loan â€“ show live accrued figure
             $display_interest = $acrued['accrued_interest'];
@@ -616,7 +608,9 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
             $display_total    = $loan_amount_total;
         }
 
-        $remaining_balance = $display_total - $total_paid;
+        $remaining_balance = $loan_status === 'CLOSED'
+            ? $settlement_summary['outstanding']
+            : max(0, $display_total - $total_paid);
         ?>
 
         <!-- Summary Cards -->
@@ -626,11 +620,11 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
                 <div class="sc-value"><?php echo $currency->currency_code; ?> <?php echo number_format($loan_principal, 2); ?></div>
             </div>
             <div class="summary-card info">
-                <div class="sc-label">Total Interest<?php echo ($loan_status == 'CLOSED') ? ' (Accrued)' : ''; ?></div>
+                <div class="sc-label"><?php echo ($loan_status == 'CLOSED') ? 'Interest / Charges Collected' : 'Total Interest'; ?></div>
                 <div class="sc-value" style="color: #3b82f6;"><?php echo $currency->currency_code; ?> <?php echo number_format($display_interest, 2); ?></div>
             </div>
             <div class="summary-card warning">
-                <div class="sc-label">Total Loan Amount<?php echo ($loan_status == 'CLOSED') ? ' (at Maturity)' : ''; ?></div>
+                <div class="sc-label"><?php echo ($loan_status == 'CLOSED') ? 'Total Settlement Collections' : 'Total Loan Amount'; ?></div>
                 <div class="sc-value"><?php echo $currency->currency_code; ?> <?php echo number_format($display_total, 2); ?></div>
             </div>
             <div class="summary-card success">

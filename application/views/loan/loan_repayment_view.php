@@ -430,16 +430,8 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
     <div class="repayment-view-container">
         <?php
         // Calculate totals
-        $total_paid = 0;
-        foreach ($payments as $pp) {
-            if($pp->status == "PAID") {
-                $total_paid += $pp->amount;
-            }
-            if($pp->partial_paid == "YES") {
-                $total_paid += $pp->paid_amount;
-            }
-        }
-        $remaining_balance = $loan_amount_total - $total_paid;
+        $total_paid = $settlement_summary['total_collected'];
+        $remaining_balance = $settlement_summary['outstanding'];
 
         // Detect settlement type for closed loans.
         // Force-settled rows have status=PAID and paid_amount=0 (set by force_close_loan()).
@@ -466,6 +458,9 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
                 }
             }
         }
+        $is_force_closed = $settlement_summary['is_manual'];
+        $settlement_date = $settlement_summary['settlement_date'];
+        $is_early_closed = $settlement_summary['is_early'];
 
         // Remaining principal = sum of unpaid principal across outstanding schedules.
         // For PARTIAL rows we cap at the row's outstanding balance so we never overstate it.
@@ -487,11 +482,11 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
                 <div class="sc-value"><?php echo $currency->currency_code; ?> <?php echo number_format($loan_principal, 2); ?></div>
             </div>
             <div class="summary-card info">
-                <div class="sc-label">Total Interest</div>
+                <div class="sc-label">Contract Interest at Maturity</div>
                 <div class="sc-value" style="color: #3b82f6;"><?php echo $currency->currency_code; ?> <?php echo number_format($loan_interest_amount, 2); ?></div>
             </div>
             <div class="summary-card warning">
-                <div class="sc-label">Total Loan Amount</div>
+                <div class="sc-label">Original Contract Amount</div>
                 <div class="sc-value"><?php echo $currency->currency_code; ?> <?php echo number_format($loan_amount_total, 2); ?></div>
             </div>
             <div class="summary-card success">
@@ -522,8 +517,11 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
         <div class="closure-banner normal-close">
             <div class="cb-icon"><i class="fa fa-check-circle"></i></div>
             <div>
-                <div class="cb-title">Loan Fully Settled</div>
-                <div class="cb-meta">All <?php echo count($payments); ?> installments paid in full<?php if ($settlement_date): ?> — closed <?php echo date('d M Y', strtotime($settlement_date)); ?><?php endif; ?>.</div>
+                <div class="cb-title"><?php echo $is_early_closed ? 'Loan Settled Early' : 'Loan Closed'; ?></div>
+                <div class="cb-meta">
+                    <?php if ($settlement_date): ?>Settled <?php echo date('d M Y', strtotime($settlement_date)); ?>.<?php endif; ?>
+                    <?php if ($is_early_closed): ?>Closed before original maturity: <?php echo date('d M Y', strtotime($settlement_summary['maturity_date'])); ?>.<?php endif; ?> Collections below reflect recorded payments.
+                </div>
             </div>
             <div class="cb-badge"><i class="fa fa-check mr-1"></i> CLOSED</div>
         </div>
@@ -775,27 +773,23 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
                 <div class="view-card mb-3">
                     <div class="view-card-header" style="background: <?php echo $is_force_closed ? '#7f1d1d' : '#064e3b'; ?>;">
                         <h5><i class="fa fa-<?php echo $is_force_closed ? 'lock' : 'check-circle'; ?>"></i>
-                            <?php echo $is_force_closed ? 'Manual Close Analysis' : 'Settlement Analysis'; ?>
+                            <?php echo $is_force_closed ? 'Manual Close Analysis' : ($is_early_closed ? 'Early Settlement Analysis' : 'Settlement Analysis'); ?>
                         </h5>
                     </div>
                     <div class="view-card-body">
                         <?php
                         // --- Actual FCL payment: read from transactions table (type 5) ---
-                        $fcl_tx = get_all_where('transactions', 'loan_id = '.(int)$loan_id.' AND transaction_type = 5');
-                        $fcl_amount_paid  = 0;
-                        $fcl_payment_date = null;
-                        foreach ($fcl_tx as $ft) {
-                            $fcl_amount_paid  += (float)$ft->amount;
-                            if (!$fcl_payment_date) $fcl_payment_date = $ft->date_stamp;
-                        }
+                        $fcl_amount_paid = $settlement_summary['manual_collected'];
+                        $fcl_payment_date = $settlement_summary['manual_payment_date'];
 
                         // --- Normally-paid amount from fully-paid schedule rows ---
                         $normally_paid_amount = 0;
                         foreach ($payments as $pp) {
                             if ($pp->status == 'PAID' && (float)$pp->paid_amount > 0) {
-                                $normally_paid_amount += (float)$pp->amount;
+                                $normally_paid_amount += (float)$pp->paid_amount;
                             }
                         }
+                        if ($is_force_closed) $normally_paid_amount = $settlement_summary['prior_collected'];
 
                         // --- Accrued interest at FCL payment date (mirrors _compute_bullet_payoff logic) ---
                         $accrued_at_settlement = 0;
@@ -963,20 +957,28 @@ $branch_name = $this->Branches_model->get_name_by_reference($branch_reference);
                         <div class="settlement-grid">
                             <div class="settlement-item highlight">
                                 <div class="s-label">Total Collected</div>
-                                <div class="s-value"><?php echo $currency->currency_code; ?> <?php echo number_format($loan_amount_total, 2); ?></div>
+                                <div class="s-value"><?php echo $currency->currency_code; ?> <?php echo number_format($settlement_summary['total_collected'], 2); ?></div>
                             </div>
                             <div class="settlement-item highlight">
-                                <div class="s-label">Interest Collected</div>
-                                <div class="s-value"><?php echo $currency->currency_code; ?> <?php echo number_format($loan_interest_amount, 2); ?></div>
+                                <div class="s-label">Interest / Charges Collected</div>
+                                <div class="s-value"><?php echo $currency->currency_code; ?> <?php echo number_format($settlement_summary['interest_collected'], 2); ?></div>
+                                <div style="font-size:0.7rem;color:#9ca3af;margin-top:0.15rem;">Recorded collections above the principal amount</div>
                             </div>
                             <div class="settlement-item highlight">
                                 <div class="s-label">Installments Completed</div>
-                                <div class="s-value"><?php echo count($payments); ?> / <?php echo count($payments); ?></div>
+                                <div class="s-value"><?php echo $settlement_summary['installments_completed']; ?> / <?php echo count($payments); ?></div>
                             </div>
                             <div class="settlement-item highlight">
                                 <div class="s-label">Outstanding</div>
                                 <div class="s-value"><?php echo $currency->currency_code; ?> 0.00</div>
                             </div>
+                            <?php if ($settlement_summary['contract_reduction'] > 0): ?>
+                            <div class="settlement-item">
+                                <div class="s-label">Reduction from Original Contract</div>
+                                <div class="s-value"><?php echo $currency->currency_code; ?> <?php echo number_format($settlement_summary['contract_reduction'], 2); ?></div>
+                                <div style="font-size:0.7rem;color:#9ca3af;margin-top:0.15rem;">Contract amount not collected at closure</div>
+                            </div>
+                            <?php endif; ?>
                         </div>
                         <?php endif; ?>
                     </div>

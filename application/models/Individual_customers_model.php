@@ -161,6 +161,8 @@ class Individual_customers_model extends CI_Model
     }
     function get_filter_export($q,$status,$user,$country,$gender, $from, $to)
     {
+        $this->load->model('Sales_agent_customers_model');
+        $this->Sales_agent_customers_model->restrict_customers($this->table);
         $this->db->order_by('individual_customers.id', $this->order);
 
         $this->db->select("individual_customers.id as id, individual_customers.*, geo_countries.name as geoname, CASE WHEN individual_customers.added_by = 0 THEN 'Customer Portal' ELSE employees.Firstname END as efname, CASE WHEN individual_customers.added_by = 0 THEN '' ELSE employees.Lastname END as elname, individual_customers.Firstname as cfname, individual_customers.Lastname as clname, individual_customers.Middlename as cmname, individual_customers.Gender as cgender, individual_customers.DateOfBirth as cdob, individual_customers.EmailAddress as cemail, individual_customers.PhoneNumber as cphonee, individual_customers.marital as cmarital")->from($this->table);
@@ -219,6 +221,8 @@ class Individual_customers_model extends CI_Model
     }
     function get_filter($limit, $q,$status,$user,$country,$gender, $from, $to, $start = 0)
     {
+        $this->load->model('Sales_agent_customers_model');
+        $this->Sales_agent_customers_model->restrict_customers($this->table);
 
         $this->db->order_by('individual_customers.id', $this->order);
 
@@ -277,6 +281,8 @@ class Individual_customers_model extends CI_Model
     }
     function get_filter_rows($q,$status,$user,$country,$gender, $from, $to)
     {
+        $this->load->model('Sales_agent_customers_model');
+        $this->Sales_agent_customers_model->restrict_customers($this->table);
 
 
         $this->db->select("individual_customers.id as id, individual_customers.*, geo_countries.name as geoname, CASE WHEN individual_customers.added_by = 0 THEN 'Customer Portal' ELSE employees.Firstname END as efname, CASE WHEN individual_customers.added_by = 0 THEN '' ELSE employees.Lastname END as elname, individual_customers.Firstname as cfname, individual_customers.Lastname as clname, individual_customers.Middlename as cmname, individual_customers.Gender as cgender, individual_customers.DateOfBirth as cdob, individual_customers.EmailAddress as cemail")->from($this->table);
@@ -335,13 +341,22 @@ class Individual_customers_model extends CI_Model
     // insert data
     function insert($data)
     {
-        $this->db->insert($this->table, $data);
+        $this->load->model('Sales_agent_customers_model');
+        $creator = (int) $this->session->userdata('user_id');
+        $data['registered_as_sales_agent'] = $creator > 0 && (int) ($data['added_by'] ?? 0) === $creator
+            && $this->Sales_agent_customers_model->is_sales_agent() ? 1 : 0;
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        try { $saved = $this->db->insert($this->table, $data); }
+        finally { $this->db->db_debug = $debug; }
+        if (!$saved) { log_message('error', 'Individual customer insert failed: ' . json_encode($this->db->error())); return false; }
         return $this->db->insert_id();
     }
 
     // update data
     function update($id, $data)
     {
+        unset($data['added_by'], $data['registered_as_sales_agent'], $data['CreatedOn']);
         $this->db->where($this->id, $id);
         $this->db->update($this->table, $data);
     }

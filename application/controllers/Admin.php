@@ -9,6 +9,17 @@ class Admin extends CI_Controller
         $this->load->model('User_access_model');
 	}
 	public function index(){
+		$this->load->model('Sales_agent_customers_model', 'sales_customers');
+		if ($this->sales_customers->is_sales_agent()) {
+			$data = $this->sales_customers->dashboard();
+			$data['customer_stats'] = $this->sales_customers->report(array(), true)['stats'];
+			$data['currencies'] = array();
+			foreach ($this->db->get('currencies')->result() as $currency) $data['currencies'][$currency->currency_id] = $currency->currency_code;
+			$this->load->view('admin/header');
+			$this->load->view('admin/sales_agent_dashboard', $data);
+			$this->load->view('admin/footer');
+			return;
+		}
 		// Get all loan products for dynamic display
 		$data['loan_products'] = get_active_loan_products();
 

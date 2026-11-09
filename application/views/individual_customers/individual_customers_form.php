@@ -241,6 +241,7 @@ textarea.form-control {
 </style>
 
 <div class="main-content">
+    <?php if (validation_errors()): ?><div class="alert alert-danger" role="alert"><strong>Customer has not been saved. Please correct the following:</strong><?= validation_errors('<div>', '</div>') ?></div><?php endif; ?>
     <div class="page-header">
         <h2 class="header-title">Register New Customer</h2>
         <div class="header-sub-title">

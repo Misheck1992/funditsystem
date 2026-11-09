@@ -35,6 +35,8 @@ $zambian_provinces = [
             <h2 style="margin-top:0px">Corporate_customers <?php echo $button ?></h2>
 
             <form id="corporateForm"  action="<?php echo $action; ?>" method="POST" enctype="multipart/form-data">
+                <?php if (validation_errors()): ?><div class="alert alert-danger" role="alert"><strong>Customer has not been saved. Please correct the following:</strong><?= validation_errors('<div>', '</div>') ?></div><?php endif; ?>
+                <p class="text-muted">Maximum file size: 100 MB per document, including shareholder identification files. Maximum combined submission: 1 GB.</p>
                 <div class="row">
                     <div class="col-lg-6">
                         <p>Corporate Customer Information</p>
@@ -214,7 +216,7 @@ $zambian_provinces = [
                                     }
                                     ?>
                                     <input type="text" class="form-control" name="phone_number_input" id="phone_number_input"
-                                           placeholder="9XXXXXXXX" value="<?php echo $corp_phone_display; ?>"
+                                           placeholder="9XXXXXXXX" value="<?= htmlspecialchars(set_value('phone_number_input', $corp_phone_display), ENT_QUOTES, 'UTF-8') ?>"
                                            pattern="[789][0-9]{3,}" minlength="4" required
                                            title="Enter at least 4 digits starting with 7, 8, or 9" />
                                 </div>

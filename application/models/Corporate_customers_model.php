@@ -45,6 +45,8 @@ class Corporate_customers_model extends CI_Model
     // get all
     function get_all()
     {
+        $this->load->model('Sales_agent_customers_model');
+        $this->Sales_agent_customers_model->restrict_customers($this->table);
         $this->db->order_by($this->id, $this->order);
        
         return $this->db->get($this->table)->result();
@@ -136,7 +138,15 @@ class Corporate_customers_model extends CI_Model
     // insert data
     function insert($data)
     {
-        $this->db->insert($this->table, $data);
+        $this->load->model('Sales_agent_customers_model');
+        $creator = (int) $this->session->userdata('user_id');
+        $data['registered_as_sales_agent'] = $creator > 0 && (int) ($data['added_by'] ?? 0) === $creator
+            && $this->Sales_agent_customers_model->is_sales_agent() ? 1 : 0;
+        $debug = $this->db->db_debug;
+        $this->db->db_debug = false;
+        try { $saved = $this->db->insert($this->table, $data); }
+        finally { $this->db->db_debug = $debug; }
+        if (!$saved) { log_message('error', 'Corporate customer insert failed: ' . json_encode($this->db->error())); return false; }
         return $this->db->insert_id();
     }
     function get_status($id)
@@ -150,6 +160,7 @@ class Corporate_customers_model extends CI_Model
     // update data
     function update($id, $data)
     {
+        unset($data['added_by'], $data['registered_as_sales_agent'], $data['CreatedOn']);
         $this->db->where($this->id, $id);
         $this->db->update($this->table, $data);
     }

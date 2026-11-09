@@ -80,8 +80,10 @@ function get_ta($id){
 	public function index()
     {
         $q = $this->input->get('q', TRUE);
-        $start = intval($this->input->get('start'));
+        $start = max(0, intval($this->input->get('start')));
         $user = $this->input->get('user');
+        $this->load->model('Sales_agent_customers_model');
+        if ($this->Sales_agent_customers_model->is_sales_agent()) $user = (int)$this->session->userdata('user_id');
         $country = $this->input->get('country');
         $status = $this->input->get('status');
         $gender = $this->input->get('gender');
@@ -91,8 +93,10 @@ function get_ta($id){
       
         $config['per_page'] = 10;
         $config['page_query_string'] = TRUE;
+        $config['base_url'] = base_url('individual_customers');
+        $config['reuse_query_string'] = TRUE;
         $config['total_rows'] = $this->Individual_customers_model->get_filter_rows($q,$status,$user,$country,$gender, $from, $to);
-        $individual_customers = $this->Individual_customers_model->get_filter($config['per_page'], $start,$q,$status,$user,$country,$gender, $from, $to);
+        $individual_customers = $this->Individual_customers_model->get_filter($config['per_page'], $q,$status,$user,$country,$gender, $from, $to, $start);
 
         $this->load->library('pagination');
         $this->pagination->initialize($config);
@@ -360,6 +364,9 @@ function get_ta($id){
     {
         $row = $this->Individual_customers_model->get_by_id($id);
         if ($row) {
+            $this->load->model('Sales_agent_customers_model');
+            if ($this->Sales_agent_customers_model->is_sales_agent() && (int)$row->added_by !== (int)$this->session->userdata('user_id')) show_error('You cannot access this customer.',403);
+            $this->load->model('Customer_documents_model');
             $loans = get_user_loan_individual($id);
             $data = array(
 		'id' => $row->id,
@@ -389,6 +396,9 @@ function get_ta($id){
 		'CreatedOn' => $row->CreatedOn,
 		'loans' => $loans,
 		'approval_status' => $row->approval_status,
+        'document_types' => $this->Customer_documents_model->types(),
+        'can_upload_documents' => $this->Customer_documents_model->can_upload($row),
+        'customer_documents' => $this->Customer_documents_model->for_customer($id),
 	    );
 			$menu_toggle['toggles'] = 43;
 			$this->load->view('admin/header', $menu_toggle);
@@ -809,6 +819,7 @@ function get_ta($id){
         } else {
             $data = array(
 		'ClientId' => $clientid,
+		'approval_status' => 'Not Approved',
 		'Title' => $this->input->post('Title',TRUE),
 		'Firstname' => $this->input->post('Firstname',TRUE),
 		'Middlename' => $this->input->post('Middlename',TRUE),
@@ -850,9 +861,16 @@ function get_ta($id){
 
 
 			);
-			log_activity($logger);
-
             $insert_id =  $this->Individual_customers_model->insert($data);
+            if (!$insert_id) {
+                $this->toaster->error('Customer could not be saved. Please check the details and try again.');
+                $this->create();
+                return;
+            }
+
+            $logger['activity'] = 'Registered individual customer ' . $data['Firstname'] . ' ' . $data['Lastname'] . ' (#' . $insert_id . ')';
+            $logger['new_data'] = array('customer_id'=>$insert_id, 'name'=>trim($data['Firstname'] . ' ' . $data['Lastname']), 'approval_status'=>'Not Approved');
+            log_activity($logger);
 
             $at = get_all_by_id('account','account_type','1');
             $ct = 1;
@@ -887,7 +905,7 @@ function get_ta($id){
 			);
 			$this->Proofofidentity_model->insert($data);
 
-            foreach ($this->input->post('account_name') as $key => $value) {
+            foreach ((array)$this->input->post('account_name') as $key => $value) {
                 $data = array(
                     'customer_id' => $insert_id, // Replace with the actual customer reference
                     'account_name' => $this->input->post('account_name')[$key],
@@ -904,7 +922,7 @@ function get_ta($id){
             $this->_notify_approvers($insert_id, $this->input->post('Firstname',TRUE), $this->input->post('Lastname',TRUE));
 
 			$this->toaster->success('Success, customer was created  pending Approval');
-            redirect(site_url('individual_customers/my_customers'));
+            redirect(site_url('individual_customers'));
         }
     }
 
@@ -1086,7 +1104,7 @@ function get_ta($id){
             );
             $this->Proofofidentity_model->insert($data);
             $this->toaster->success('Success, customer was created  pending Approval');
-            redirect(site_url('individual_customers/my_customers'));
+            redirect(site_url('individual_customers'));
         }
     }
 
@@ -1332,7 +1350,13 @@ function get_ta($id){
     }
     public function approval_action($id)
     {
+        if (!has_access('individual_customers/approve')) show_error('You do not have permission to approve customers.', 403);
         $row = $this->Individual_customers_model->get_by_id($id);
+        if (!$row || $row->approval_status !== 'Not Approved') {
+            $this->toaster->error('Only customers waiting for approval can be approved.');
+            redirect('individual_customers/view/' . (int)$id);
+            return;
+        }
         $notify = get_by_id('sms_settings','id','1');
         if ($row) {
             $this->Individual_customers_model->update($id,array('approval_status'=>'Approved'));
@@ -1351,7 +1375,7 @@ function get_ta($id){
             $this->_notify_creators_of_approval($row);
 
             $this->toaster->success('Customer was approved successfully');
-            redirect(site_url('individual_customers/approve'));
+            redirect(site_url($this->input->post('return_to_customer') === '1' ? 'individual_customers/view/' . (int)$id : 'individual_customers/approve'));
         } else {
 
         }

@@ -42,12 +42,15 @@ class Access extends CI_Controller
             $arr = $this->input->post('menu_id');
             $data = $this->input->post('id');
 		$this->session->set_userdata('roless',$data);
+            $before = $this->audit_access($data);
             $this->Access_model->check_menu($arr, $data);
 			$logger = array(
 
 				'user_id' => $this->session->userdata('user_id'),
 				'activity' => 'updated role access',
 					'activity_cate' => 'updating',
+                'old_data' => $before,
+                'new_data' => $this->audit_access($data),
 
 			);
 			log_activity($logger);
@@ -57,17 +60,31 @@ class Access extends CI_Controller
             $arr = $this->input->post('menu_id');
             $data = $this->input->post('id');
 
+            $before = $this->audit_access($data);
             $this->Access_model->remove_menu($arr, $data);
 			$logger = array(
 
 				'user_id' => $this->session->userdata('user_id'),
-				'activity' => 'updated role access'
+				'activity' => 'Removed role access',
+                'activity_cate' => 'updating',
+                'old_data' => $before,
+                'new_data' => $this->audit_access($data)
 
 			);
 			log_activity($logger);
 			$this->session->set_userdata('roless',$data);
             redirect($_SERVER['HTTP_REFERER']);
         }
+    }
+
+    private function audit_access($role_id)
+    {
+        $role = $this->Roles_model->get_by_id((int) $role_id);
+        $permissions = $this->db->select('menuitems.method')->from('access')
+            ->join('menuitems', 'menuitems.id=access.controllerid')
+            ->where('access.roleid', (int) $role_id)->order_by('menuitems.method')->get()->result();
+        return array('role_id'=>(int) $role_id, 'role'=>$role ? $role->RoleName : 'Unknown role',
+            'permissions'=>array_map(function ($item) { return $item->method; }, $permissions));
     }
 
     public function index()

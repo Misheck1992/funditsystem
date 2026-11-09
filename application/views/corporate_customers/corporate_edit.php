@@ -38,6 +38,7 @@ $existing_shareholders = get_all_shareholders($id);
             <h2 style="margin-top:0px">Corporate_customers <?php echo $button ?></h2>
 
             <form id="corporateForm"  action="<?php echo $action; ?>" method="POST" enctype="multipart/form-data">
+                <p class="text-muted">Maximum file size: 100 MB per document, including shareholder identification files. Maximum combined submission: 1 GB.</p>
                 <div class="row">
                     <div class="col-lg-6">
                         <p>Corporate Customer Information</p>

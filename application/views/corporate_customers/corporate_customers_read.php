@@ -1,4 +1,5 @@
 <div class="main-content">
+    <?php $this->load->view('customers/approval_actions',array('id'=>$id,'approval_status'=>$approval_status,'customer_route'=>'corporate_customers')); ?>
     <div class="page-header">
         <h2 class="header-title">Corporate Customers</h2>
         <div class="header-sub-title">

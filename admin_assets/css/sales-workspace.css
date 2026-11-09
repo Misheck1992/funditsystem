@@ -1,0 +1,35 @@
+.sales-workspace{max-width:1680px;margin:auto;color:#24354b}
+.sales-workspace .sales-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0 18px;margin-bottom:18px;border-bottom:1px solid #e0e6f0;background:transparent;color:#24354b}
+.sales-workspace .sales-eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700;opacity:.75;margin-bottom:8px}
+.sales-workspace .sales-hero h2{color:#24354b;font-size:24px;margin:0;font-weight:650}
+.sales-workspace .sales-live{font-size:11px;color:#19846d;background:#e8f6f0;padding:5px 10px;border-radius:20px;white-space:nowrap}
+.sales-workspace .sales-exports{justify-content:flex-end}
+.sales-workspace .sales-empty{text-align:center;padding:35px;color:#8996ab}
+.sales-workspace .sales-empty i{font-size:30px;margin-bottom:10px}
+.sales-workspace .sales-empty h4{margin:0;font-size:15px;color:#8996ab}
+.sales-workspace details summary{padding:17px 22px;cursor:pointer;font-weight:600;color:#354b6a;font-size:14px}
+.sales-workspace .sales-hero p{color:#eef1ff;max-width:760px;margin:0;font-size:14px;line-height:1.6}
+.sales-workspace .sales-hero-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:68px;height:68px;border-radius:18px;background:rgba(255,255,255,.14);font-size:30px}
+.sales-workspace .sales-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 22px}
+.sales-workspace .btn{border-radius:9px;padding:9px 15px;font-weight:550;font-size:13px;box-shadow:none!important}
+.sales-workspace .card{border:1px solid #e7ecf4!important;border-radius:16px!important;box-shadow:0 4px 16px rgba(33,54,89,.04)!important;overflow:hidden;margin-bottom:22px}
+.sales-workspace .card-body{padding:22px}
+.sales-workspace .row>.col-md-2 .card,.sales-workspace .sales-metrics .card{border-top:3px solid #596bc3!important;height:calc(100% - 22px);background:linear-gradient(160deg,#fff,#f8faff)}
+.sales-workspace .row>.col-md-2:nth-child(2n) .card,.sales-workspace .sales-metrics>div:nth-child(2n) .card{border-top-color:#239b86!important}
+.sales-workspace .row>.col-md-2:nth-child(3n) .card,.sales-workspace .sales-metrics>div:nth-child(3n) .card{border-top-color:#c29843!important}
+.sales-workspace .card small,.sales-workspace .card-body>span{font-size:12px;color:#718099;font-weight:550}
+.sales-workspace .card h3{font-size:30px;line-height:1.2;margin:10px 0 0;color:#263c60;font-weight:700;letter-spacing:-.5px}
+.sales-workspace h4{font-size:17px;font-weight:650;margin:0 0 20px;color:#283e60}
+.sales-workspace label{color:#64758d;font-size:12px;font-weight:600;display:block;margin-bottom:7px}
+.sales-workspace .form-control{border:1px solid #dfe6f0;border-radius:9px;min-height:42px;background:#fbfcff;color:#283e60;font-size:13px}
+.sales-workspace .form-control:focus{border-color:#6576c9;box-shadow:0 0 0 3px rgba(89,107,195,.1)}
+.sales-workspace .table{font-size:13px;color:#374963;margin-bottom:10px}
+.sales-workspace .table th{border-top:0;background:#f5f7fc;color:#6a7a92;font-size:11px;letter-spacing:.5px;text-transform:uppercase;padding:13px 12px;white-space:nowrap}
+.sales-workspace .table td{padding:15px 12px;border-top:1px solid #edf0f6;vertical-align:middle}
+.sales-workspace .table tbody tr:hover{background:#fafbff}
+.sales-workspace .sales-freshness{font-size:12px;color:#75849a;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.sales-workspace .sales-freshness:before{content:'';width:7px;height:7px;border-radius:50%;background:#22a584;display:inline-block}
+.sales-workspace .sales-filter-title{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #edf0f6;padding-bottom:16px;margin-bottom:20px}
+.sales-workspace .sales-filter-title h4{margin:0}
+.sales-workspace .sales-filter-title span{font-size:12px;color:#7b899e}
+@media(max-width:767px){.sales-workspace .sales-hero{padding:10px 0 15px;gap:14px}.sales-workspace .sales-hero h2{font-size:21px}.sales-workspace .sales-hero-icon{display:none}.sales-workspace .card-body{padding:17px}.sales-workspace .sales-filter-title{align-items:flex-start;gap:8px;flex-direction:column}.sales-workspace .form-control{margin-bottom:12px}}

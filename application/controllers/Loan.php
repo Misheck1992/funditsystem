@@ -2817,7 +2817,7 @@ exit();
 						if ($is_non_bullet) {
 							$result = $this->_process_non_bullet_payment($loan_number, $amount, $paid_date, $tid);
 						} else {
-							$result = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount, $paid_date, $acrued_amount);
+							$result = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount, $paid_date, $acrued_amount, false);
 							if ($result) {
 								$this->Transactions_model->insert(array(
 									'ref'              => $tid,
@@ -2865,7 +2865,7 @@ exit();
 				} elseif ($check->balance > 0 && $check->balance < $amount) {
 					$topay_amount = $check->balance;
 					$this->Account_model->transfer_funds($loan_account->loan_number, $recepientt->account_number, $topay_amount, $tid, $paid_date);
-					$r = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $topay_amount, $paid_date);
+					$r = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $topay_amount, $paid_date, 0, false);
 
 					$logger = array(
 
@@ -2921,7 +2921,7 @@ exit();
 						if ($is_non_bullet) {
 							$this->_process_non_bullet_payment($loan_number, $amount, $paid_date, $tid);
 						} else {
-							$this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount, $paid_date, $acrued_amount);
+							$this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount, $paid_date, $acrued_amount, false);
 							$this->Transactions_model->insert(array(
 								'ref'              => $tid,
 								'loan_id'          => $loan_number,
@@ -3101,7 +3101,7 @@ exit();
                 if ($do_transactions == 'success') {
 
 
-                    $result = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount,  $paid_date);
+                    $result = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount,  $paid_date, 0, false);
 
                     if ($result == true) {
 
@@ -3139,7 +3139,7 @@ exit();
             elseif ($check->balance > 0 && $check->balance < $amount) {
                 $topay_amount = $check->balance;
                 $this->Account_model->transfer_funds($loan_account->loan_number, $recepientt->account_number, $topay_amount, $tid,  $paid_date);
-                $r = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $topay_amount,  $paid_date);
+                $r = $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $topay_amount,  $paid_date, 0, false);
 
                 $logger = array(
 
@@ -3193,7 +3193,7 @@ exit();
 
 
                     if ($pay_late_first == 'success') {
-                        $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount, $paid_date);
+                        $this->Payement_schedules_model->new_pay($loan_number, $pay_number, $amount, $paid_date, 0, false);
                         // $this->Rescheduled_payments_model->new__late_pay($loan_number, $pay_number, $amount);
                         $this->Transactions_model->insert(array(
                             'ref'              => $tid,
@@ -3647,6 +3647,28 @@ exit();
         $this->view($id, $action);
     }
 
+    /** Read posted loan-to-collection transfers once, independently of allocations. */
+    private function _settlement_summary($loan, $payments)
+    {
+        $this->load->helper('loan_settlement');
+        if ($loan->loan_status !== 'CLOSED') return loan_settlement_summary($loan, $payments);
+        $receipts = $this->db->where('loan_id', $loan->loan_id)
+            ->where_in('transaction_type', array(1, 3, 4, 5))->get('transactions')->result();
+        $sql = <<<'SQL'
+SELECT t.transaction_id AS ref, SUM(t.debit) AS amount, MAX(t.system_time) AS date_stamp,
+ EXISTS(SELECT 1 FROM `transaction` rev WHERE rev.transaction_id=CONCAT('REV-',t.transaction_id)) AS is_reversed
+FROM `transaction` t
+WHERE t.account_number=? AND t.debit>0 AND t.transaction_id NOT LIKE 'REV-%'
+ AND EXISTS(SELECT 1 FROM `transaction` c INNER JOIN account a ON a.account_number=c.account_number
+     WHERE c.transaction_id=t.transaction_id AND c.credit>0 AND a.collection_account='Yes')
+ AND EXISTS(SELECT 1 FROM transactions r WHERE r.loan_id=? AND r.ref=t.transaction_id
+     AND (r.transaction_type IN (3,4,5) OR (r.transaction_type=1 AND r.ref LIKE 'BLT.%')))
+GROUP BY t.transaction_id
+SQL;
+        $posted = $this->db->query($sql, array($loan->loan_number, $loan->loan_id))->result();
+        return loan_settlement_summary($loan, $payments, $receipts, $posted ? $posted : null);
+    }
+
     function view($id, $action = null){
         // Get action from URL parameter if not passed directly
         if ($action === null) {
@@ -3656,6 +3678,7 @@ exit();
         $row = $this->Loan_model->get_by_id($id);
         $payments = $this->Payement_schedules_model->get_all_by_id($row->loan_id);
         $files = $this->Loan_files_model->get_by_loans($row->loan_id);
+        $settlement_summary = $this->_settlement_summary($row, $payments);
         $bank_statements = $this->db->where('loan_id', $row->loan_id)->get('bank_statements')->result();
 //        $scores = $this->Loan_recommendation_model->get_by_loan($row->loan_id);
 
@@ -3675,7 +3698,7 @@ exit();
             $preview_url = "Corporate_customers/read/";
         }
 		$acrued = array();
-		if($row->calculation_type=='Bullet Payment'){
+		if($row->calculation_type=='Bullet Payment' && $row->loan_status !== 'CLOSED'){
 			$acrued = $this->calculate_payoff_inline($row->loan_id);
 		}
 
@@ -3689,20 +3712,9 @@ exit();
             $total_schedule_principal += floatval($p->principal ?? 0);
             $total_schedule_amount    += floatval($p->amount    ?? 0);
         }
-        // For closed loans, actual interest = what was recorded in PAID rows
-        if ($row->loan_status == 'CLOSED') {
-            foreach ($payments as $p) {
-                if ($p->status == 'PAID') {
-                    if ($row->calculation_type == 'Bullet Payment') {
-                        $total_paid_interest += max(0, floatval($p->paid_amount ?? 0) - floatval($p->principal ?? 0));
-                    } else {
-                        $total_paid_interest += floatval($p->interest ?? 0);
-                    }
-                }
-            }
-            if ($total_paid_interest == 0) {
-                $total_paid_interest = $total_schedule_interest;
-            }
+        // Zero collected interest is valid for principal-only early settlement.
+        if ($row->loan_status === 'CLOSED') {
+            $total_paid_interest = $settlement_summary['interest_collected'];
         }
 
         // Get linked collaterals for this loan
@@ -3780,6 +3792,7 @@ exit();
             'total_schedule_principal' => $total_schedule_principal,
             'total_schedule_amount'    => $total_schedule_amount,
             'total_paid_interest'      => $total_paid_interest,
+            'settlement_summary'      => $settlement_summary,
             // Sent back data
             'sent_back' => isset($row->sent_back) ? $row->sent_back : 0,
             'sent_back_comment' => isset($row->sent_back_comment) ? $row->sent_back_comment : '',
@@ -4609,6 +4622,7 @@ exit();
     function repayment_view($id){
         $row = $this->Loan_model->get_by_id($id);
         $payments = $this->Payement_schedules_model->get_all_by_id($row->loan_id);
+        $settlement_summary = $this->_settlement_summary($row, $payments);
 
         if($row->customer_type=='group'){
             $group = $this->Groups_model->get_by_id($row->loan_customer);
@@ -4625,7 +4639,7 @@ exit();
             $preview_url = "Corporate_customers/read/";
         }
 		$acrued = array();
-		if($row->calculation_type=='Bullet Payment'){
+		if($row->calculation_type=='Bullet Payment' && $row->loan_status !== 'CLOSED'){
 			$acrued = $this->calculate_payoff_inline($row->loan_id);
 		}
         $data = array(
@@ -4652,6 +4666,7 @@ exit();
             'loan_status' => $row->loan_status,
             'loan_added_date' => $row->loan_added_date,
             'payments'=>$payments,
+            'settlement_summary' => $settlement_summary,
             'currency'=>$row->currency,
             'processing_fee'=>$row->processing_fee,
             'calculation_type'=>$row->calculation_type,

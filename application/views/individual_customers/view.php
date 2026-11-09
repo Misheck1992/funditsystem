@@ -1,4 +1,6 @@
 <div class="main-content">
+    <?php $this->load->view('customers/approval_actions',array('id'=>$id,'approval_status'=>$approval_status,'customer_route'=>'individual_customers')); ?>
+    <?php $this->load->view('individual_customers/documents',array('id'=>$id,'customer_documents'=>$customer_documents,'document_types'=>$document_types,'can_upload_documents'=>$can_upload_documents)); ?>
 	<div class="page-header">
 		<h2 class="header-title">Customer view</h2>
 		<div class="header-sub-title">

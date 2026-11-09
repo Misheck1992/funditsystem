@@ -38,7 +38,7 @@
                         <td width="80px"><?php echo ++$start ?></td>
                         <td><?php echo $corporate_customers->EntityName ?></td>
 
-                        <td><?php echo $corporate_customers->Status ?></td>
+                        <td><span class="badge badge-warning"><?= htmlspecialchars($corporate_customers->approval_status === 'Not Approved' ? 'Awaiting approval' : $corporate_customers->approval_status, ENT_QUOTES, 'UTF-8') ?></span></td>
 
 
                         <td><?php echo $corporate_customers->CreatedOn ?></td>

@@ -96,7 +96,8 @@ class Outline extends BinaryStream {
   function encode() {
     $font = $this->getFont();
 
-    return $font->write($this->raw, strlen($this->raw));
+    $raw = (string) $this->raw;
+    return $font->write($raw, strlen($raw));
   }
 
   function getSVGContours() {

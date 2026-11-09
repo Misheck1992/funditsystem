@@ -19,7 +19,7 @@
 
 <div class="main-content">
     <div class="page-header">
-        <h2 class="header-title">Individual customers</h2>
+        <h2 class="header-title">Corporate customers</h2>
         <div class="header-sub-title">
             <nav class="breadcrumb breadcrumb-dash">
                 <a href="<?php echo base_url('Admin')?>" class="breadcrumb-item"><i class="anticon anticon-home m-r-5"></i>Home</a>
@@ -89,7 +89,7 @@
                                 <tr>
                                     <td width="80px"><?php echo ++$offtaker_start ?></td>
                                     <td><?php echo $corporate_customers->EntityName ?></td>
-                                    <td><?php echo $corporate_customers->Status ?></td>
+                                    <td><?= htmlspecialchars($corporate_customers->approval_status === 'Not Approved' ? 'Awaiting approval' : $corporate_customers->approval_status, ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><?php echo $corporate_customers->category ?></td>
                                     <td><?php echo $corporate_customers->CreatedOn ?></td>
                                     <td style="text-align:center" width="200px">
@@ -131,7 +131,7 @@
                                 <tr>
                                     <td width="80px"><?php echo ++$client_start ?></td>
                                     <td><?php echo $corporate_customers->EntityName ?></td>
-                                    <td><?php echo $corporate_customers->Status ?></td>
+                                    <td><?= htmlspecialchars($corporate_customers->approval_status === 'Not Approved' ? 'Awaiting approval' : $corporate_customers->approval_status, ENT_QUOTES, 'UTF-8') ?></td>
                                     <td><?php echo $corporate_customers->category ?></td>
                                     <td><?php echo $corporate_customers->CreatedOn ?></td>
                                     <td style="text-align:center" width="200px">

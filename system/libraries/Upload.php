@@ -931,7 +931,7 @@ class CI_Upload {
 	 */
 	public function is_allowed_filesize()
 	{
-		return ($this->max_size === 0 OR $this->max_size > $this->file_size);
+		return ($this->max_size === 0 OR $this->max_size >= $this->file_size);
 	}
 
 	// --------------------------------------------------------------------

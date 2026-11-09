@@ -10,6 +10,7 @@ class Activity_logger extends CI_Controller
         parent::__construct();
         $this->load->model('Activity_logger_model');
         $this->load->library('form_validation');
+        $this->load->helper('audit_display');
     }
 
     public function index()

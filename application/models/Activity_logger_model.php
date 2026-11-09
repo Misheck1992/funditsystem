@@ -19,6 +19,7 @@ class Activity_logger_model extends CI_Model
     function get_all()
     {
         $this->db->order_by('activity_logger.server_time', $this->order);
+        $this->db->order_by('activity_logger.id', 'DESC');
         $this->db->select("activity_logger.*, CASE WHEN activity_logger.activity LIKE 'Customer Portal login:%' THEN CONCAT('Customer Portal - ', TRIM(SUBSTRING_INDEX(SUBSTRING(activity_logger.activity, CHAR_LENGTH('Customer Portal login: ') + 1), ' [IP:', 1))) WHEN activity_logger.activity LIKE 'Customer Portal:%' THEN CONCAT('Customer Portal - ', TRIM(SUBSTRING_INDEX(SUBSTRING(activity_logger.activity, CHAR_LENGTH('Customer Portal: ') + 1), ' viewed ', 1))) WHEN activity_logger.user_id = 0 OR activity_logger.activity LIKE 'API:%' THEN 'Customer Portal / Public API' ELSE COALESCE(NULLIF(TRIM(CONCAT(employees.Firstname, ' ', employees.Lastname)), ''), CONCAT('System/User #', activity_logger.user_id)) END AS actor_name", FALSE)->from($this->table);
 		$this->db->join('employees', 'employees.id=activity_logger.user_id', 'left');
         return $this->db->get()->result();
@@ -26,12 +27,19 @@ class Activity_logger_model extends CI_Model
 function get_all_filter($status,$from,$to)
 	{
 $this->db->order_by('activity_logger.server_time', $this->order);
+$this->db->order_by('activity_logger.id', 'DESC');
 		$this->db->select("activity_logger.*, CASE WHEN activity_logger.activity LIKE 'Customer Portal login:%' THEN CONCAT('Customer Portal - ', TRIM(SUBSTRING_INDEX(SUBSTRING(activity_logger.activity, CHAR_LENGTH('Customer Portal login: ') + 1), ' [IP:', 1))) WHEN activity_logger.activity LIKE 'Customer Portal:%' THEN CONCAT('Customer Portal - ', TRIM(SUBSTRING_INDEX(SUBSTRING(activity_logger.activity, CHAR_LENGTH('Customer Portal: ') + 1), ' viewed ', 1))) WHEN activity_logger.user_id = 0 OR activity_logger.activity LIKE 'API:%' THEN 'Customer Portal / Public API' ELSE COALESCE(NULLIF(TRIM(CONCAT(employees.Firstname, ' ', employees.Lastname)), ''), CONCAT('System/User #', activity_logger.user_id)) END AS actor_name", FALSE)
 		
 			->from($this->table)
 			->join('employees', 'employees.id=activity_logger.user_id', 'left');
         if ($status !== '' && $status !== null && $status !== 'All') {
-            $this->db->where('activity_logger.activity_cate', $status);
+            if ($status === 'logging') {
+                $this->db->group_start()->where('activity_logger.activity_cate', 'logging')
+                    ->or_group_start()->group_start()->where('activity_logger.activity_cate', '')->or_where('activity_logger.activity_cate', null)->group_end()
+                    ->like('activity_logger.activity', 'logged in the system', 'after')->group_end()->group_end();
+            } else {
+                $this->db->where('activity_logger.activity_cate', $status);
+            }
         }
         if ($from !== '' && $from !== null) {
             $this->db->where('activity_logger.server_time >=', date('Y-m-d 00:00:00', strtotime($from)));

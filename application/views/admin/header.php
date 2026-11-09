@@ -1652,7 +1652,14 @@ if(!empty($toggles)){
 
 
 					<?= display_menu_admin(0, 1, $tg); ?>
+					<?php
+                    $header_ci =& get_instance();
+                    $header_ci->load->model('Sales_agent_customers_model', 'sales_customers');
+                    if ($header_ci->sales_customers->can_track()): ?>
+                    <li class="nav-item"><a href="<?= site_url('Sales_agent_customers') ?>"><span class="icon-holder"><i class="bi bi-people"></i></span><span class="title">Sales Agent Customers</span></a></li>
+                    <?php endif; ?>
 
+                    <?php if (!$header_ci->sales_customers->is_sales_agent()): ?>
 					<li class="nav-item">
 						<a  href="<?php echo base_url('files_controller')?>">
                                 <span class="icon-holder">
@@ -1663,11 +1670,23 @@ if(!empty($toggles)){
                                     <i class="arrow-icon"></i>
                                 </span>
 						</a>
-
 					</li>
+                    <?php endif; ?>
 
 				</ul>
 			</div>
 		</div>
 		<!-- Side Nav END -->
 		<div class="page-container">
+            <?php $customer_success_message = $this->session->flashdata('success');
+            if (is_string($customer_success_message) && $customer_success_message !== ''): ?>
+            <div class="alert alert-success" role="status" style="margin:85px 25px 0;">
+                <?= htmlspecialchars($customer_success_message, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+            <?php endif; ?>
+            <?php $customer_error_message = $this->session->flashdata('error');
+            if (is_string($customer_error_message) && $customer_error_message !== ''): ?>
+            <div class="alert alert-danger" role="alert" style="margin:85px 25px 0;">
+                <?= htmlspecialchars($customer_error_message, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+            <?php endif; ?>

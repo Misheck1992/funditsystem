@@ -5,9 +5,25 @@ if (!defined('BASEPATH'))
 
 class Corporate_customers extends CI_Controller
 {
+    const MAX_UPLOAD_SIZE_KB = 102400; // 100 MB per file; CodeIgniter uses KB.
+
     function __construct()
     {
         parent::__construct();
+        // PHP discards the entire form when post_max_size is exceeded.
+        // Stop before any customer data is changed or upload is attempted.
+        $post_limit = trim((string) ini_get('post_max_size'));
+        $post_limit_bytes = (float) $post_limit;
+        switch (strtolower(substr($post_limit, -1))) {
+            case 'g': $post_limit_bytes *= 1024;
+            case 'm': $post_limit_bytes *= 1024;
+            case 'k': $post_limit_bytes *= 1024;
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $post_limit_bytes > 0
+            && (float) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $post_limit_bytes) {
+            show_error('The combined upload exceeds the server request limit (' . html_escape($post_limit) . '). Upload fewer files at a time. Each file may be up to 100 MB; the server must also be configured for this limit.', 413, 'Upload too large');
+            return;
+        }
         $this->load->model('Corporate_customers_model');
         $this->load->model('Geo_countries_model');
         $this->load->model('Individual_customers_model');
@@ -29,7 +45,7 @@ class Corporate_customers extends CI_Controller
 
 
         $data = array(
-            'corporate_customers_data' => get_all('corporate_customers'),
+            'corporate_customers_data' => $this->Corporate_customers_model->get_all(),
 
         );
         $menu_toggle['toggles'] = 55;
@@ -72,6 +88,7 @@ class Corporate_customers extends CI_Controller
             $data = array(
 		'id' => $row->id,
 		'EntityName' => $row->EntityName,
+        'approval_status' => $row->approval_status,
 		'DateOfIncorporation' => $row->DateOfIncorporation,
 		'RegistrationNumber' => $row->RegistrationNumber,
                 'entity_type' => $row->entity_type,
@@ -384,7 +401,7 @@ class Corporate_customers extends CI_Controller
             'province'=>set_value('province'),
             'postal_code'=>set_value('postal_code'),
             'category'=>set_value('category'),
-            'phone_number'=>set_value('phone_number'),
+            'phone_number'=>set_value('corporate_phone'),
             'contact_email'=>set_value('contact_email'),
             'website'=>set_value('website'),
             'key_management_info' => set_value('key_management_info'),
@@ -605,7 +622,7 @@ class Corporate_customers extends CI_Controller
                 $config = array(
                     'file_name'     => rand(100,1000).$_FILES['userfile']['name'],
                     'allowed_types' => '*',
-                    'max_size'      => 200000,
+                    'max_size'      => self::MAX_UPLOAD_SIZE_KB,
                     'overwrite'     => FALSE,
                     'upload_path'
                     =>$imagePath
@@ -666,7 +683,7 @@ class Corporate_customers extends CI_Controller
                     if (!empty($_FILES['shareholders']['name'][$index]['Identificationfiles'])) {
                         $config['upload_path'] = './uploads/';
                         $config['allowed_types'] = 'gif|jpg|jpeg|png|pdf';
-                        $config['max_size'] = 2048; // 2MB max-size
+                        $config['max_size'] = self::MAX_UPLOAD_SIZE_KB; // 100 MB per file
 
                         $this->load->library('upload', $config);
                         $_FILES['file']['name'] = $_FILES['shareholders']['name'][$index]['Identificationfiles'];
@@ -723,7 +740,7 @@ class Corporate_customers extends CI_Controller
                         $config = array(
                             'file_name'     => uniqid() . '_' . str_replace(' ', '_', $_FILES['userfile']['name']),
                             'allowed_types' => '*',
-                            'max_size'      => 200000,
+                            'max_size'      => self::MAX_UPLOAD_SIZE_KB,
                             'overwrite'     => FALSE,
                             'upload_path'   => $imagePath
                         );
@@ -877,7 +894,7 @@ class Corporate_customers extends CI_Controller
             $this->upload->initialize(array(
                 'upload_path' => $imagePath,
                 'allowed_types' => 'pdf|doc|docx|jpg|jpeg|png',
-                'max_size' => 10240,
+                'max_size' => self::MAX_UPLOAD_SIZE_KB,
                 'remove_spaces' => TRUE,
                 'overwrite' => FALSE,
                 'file_name' => $field . '_' . time(),
@@ -937,7 +954,7 @@ class Corporate_customers extends CI_Controller
                 $config = array(
                     'file_name' => rand(100, 1000) . $_FILES['userfile']['name'],
                     'allowed_types' => '*',
-                    'max_size' => 200000,
+                    'max_size' => self::MAX_UPLOAD_SIZE_KB,
                     'overwrite' => FALSE,
                     'upload_path' => $imagePath
                 );
@@ -960,7 +977,7 @@ class Corporate_customers extends CI_Controller
                 $config = array(
                     'file_name' => rand(100, 1000) . $_FILES['userfile']['name'],
                     'allowed_types' => '*',
-                    'max_size' => 200000,
+                    'max_size' => self::MAX_UPLOAD_SIZE_KB,
                     'overwrite' => FALSE,
                     'upload_path' => $imagePath
                 );
@@ -983,7 +1000,7 @@ class Corporate_customers extends CI_Controller
                 $config = array(
                     'file_name' => rand(100, 1000) . $_FILES['userfile']['name'],
                     'allowed_types' => '*',
-                    'max_size' => 200000,
+                    'max_size' => self::MAX_UPLOAD_SIZE_KB,
                     'overwrite' => FALSE,
                     'upload_path' => $imagePath
                 );
@@ -1006,7 +1023,7 @@ class Corporate_customers extends CI_Controller
                 $config = array(
                     'file_name' => rand(100, 1000) . $_FILES['userfile']['name'],
                     'allowed_types' => '*',
-                    'max_size' => 200000,
+                    'max_size' => self::MAX_UPLOAD_SIZE_KB,
                     'overwrite' => FALSE,
                     'upload_path' => $imagePath
                 );
@@ -1027,6 +1044,7 @@ class Corporate_customers extends CI_Controller
 
             $data = array(
                 'EntityName' => $this->input->post('EntityName', TRUE),
+                'approval_status' => 'Not Approved',
                 'DateOfIncorporation' => $this->input->post('DateOfIncorporation', TRUE),
                 'RegistrationNumber' => $this->input->post('RegistrationNumber', TRUE),
                 'entity_type' => $this->input->post('entity_type', True),
@@ -1045,7 +1063,7 @@ class Corporate_customers extends CI_Controller
                 'website' => $this->input->post('website', TRUE),
                 'key_management_info' => $this->input->post('key_management_info', TRUE),
                 'business_info' => $this->input->post('business_info', TRUE),
-                'financial_year_end' => $this->input->post('financial_year_end', TRUE),
+                'financial_year_end' => $this->input->post('financial_year_end', TRUE) ?: null,
                 'casual_employees' => $this->input->post('casual_employees', TRUE) ?: 0,
                 'permanent_employees' => $this->input->post('permanent_employees', TRUE) ?: 0,
                 'company_certificate' => $company_certificatefile,
@@ -1060,6 +1078,16 @@ class Corporate_customers extends CI_Controller
             );
 
             $insert_id = $this->Corporate_customers_model->insert($data);
+            if (!$insert_id) {
+                $this->toaster->error('Corporate customer could not be saved. Please check the details and try again.');
+                $this->create();
+                return;
+            }
+
+            log_activity(array('user_id'=>$this->session->userdata('user_id'),
+                'activity'=>'Registered corporate customer ' . $data['EntityName'] . ' (#' . $insert_id . ')',
+                'activity_cate'=>'customer_registration',
+                'new_data'=>array('customer_id'=>$insert_id, 'name'=>$data['EntityName'], 'category'=>$data['category'], 'approval_status'=>'Not Approved')));
 
             // Create folder and file library entries only if files were uploaded
             $folder_data = [
@@ -1219,7 +1247,7 @@ class Corporate_customers extends CI_Controller
             $idtypes = $this->input->post('idtype');
             $idnumbers = $this->input->post('idnumber');
             $percentage_values = $this->input->post('percentage_value');
-            $idfiles = $_FILES['idfile'];
+            $idfiles = $_FILES['idfile'] ?? array('name'=>array());
 
             if (is_array($first_names) && !empty($first_names) && !empty($first_names[0])) {
                 $data1 = [];
@@ -1236,7 +1264,7 @@ class Corporate_customers extends CI_Controller
 
                         $config['upload_path'] = $imagePath;
                         $config['allowed_types'] = 'jpg|png|pdf';
-                        $config['max_size'] = 2048;
+                        $config['max_size'] = self::MAX_UPLOAD_SIZE_KB;
                         $config['file_name'] = time() . '_' . $_FILES['file']['name'];
 
                         $this->load->library('upload', $config);
@@ -1303,11 +1331,11 @@ class Corporate_customers extends CI_Controller
                 }
 
                 $this->session->set_flashdata('success', 'Corporate customer added successfully!');
-                $this->index();
+                redirect(site_url('corporate_customers'));
             }
             else {
                 $this->session->set_flashdata('success', 'Corporate customer added successfully!');
-                redirect($_SERVER['HTTP_REFERER']);
+                redirect(site_url('corporate_customers'));
             }
         }
     }
@@ -1354,7 +1382,7 @@ class Corporate_customers extends CI_Controller
             $base_upload_config = array(
                 'upload_path' => $imagePath,
                 'allowed_types' => 'pdf|doc|docx|jpg|jpeg|png',
-                'max_size' => 10240,
+                'max_size' => self::MAX_UPLOAD_SIZE_KB,
                 'remove_spaces' => TRUE,
             );
             $upload_errors = array();
@@ -1529,7 +1557,7 @@ class Corporate_customers extends CI_Controller
                     } else {
                     $config['upload_path'] = $imagePath;
                     $config['allowed_types'] = 'pdf|doc|docx|jpg|jpeg|png';
-                    $config['max_size'] = 10240; // 10MB, consistent with corporate KYC files
+                    $config['max_size'] = self::MAX_UPLOAD_SIZE_KB; // 100 MB per file
                     $config['file_name'] = 'shareholder_id_' . $i . '_' . time();
                     $config['remove_spaces'] = TRUE;
 
@@ -1639,7 +1667,13 @@ class Corporate_customers extends CI_Controller
     }
     public function approval_action($id)
     {
+        if (!has_access('corporate_customers/approve')) show_error('You do not have permission to approve customers.', 403);
         $row = $this->Corporate_customers_model->get_by_id($id);
+        if (!$row || $row->approval_status !== 'Not Approved') {
+            $this->toaster->error('Only customers waiting for approval can be approved.');
+            redirect('corporate_customers/read/' . (int)$id);
+            return;
+        }
         $notify = get_by_id('sms_settings','id','1');
         if ($row) {
             $this->Corporate_customers_model->update($id,array('approval_status'=>'Approved'));
@@ -1654,7 +1688,7 @@ class Corporate_customers extends CI_Controller
             );
             log_activity($logger);
             $this->toaster->success('Customer was approved successfully');
-            redirect(site_url('corporate_customers/approve'));
+            redirect(site_url($this->input->post('return_to_customer') === '1' ? 'corporate_customers/read/' . (int)$id : 'corporate_customers/approve'));
         } else {
 
         }
