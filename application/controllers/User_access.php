@@ -129,17 +129,25 @@ public function expired_password(){
 		return true;
 	}
 
+    // Keep previously generated View URLs working.
+    public function red($id)
+    {
+        return $this->read($id);
+    }
+
 	public function read($id)
     {
         $row = $this->User_access_model->get_by_id($id);
         if ($row) {
             $data = array(
 		'AccessCode' => $row->AccessCode,
-		'Password' => $row->Password,
 		'Employee' => $row->Employee,
 		'Status' => $row->Status,
+        'employee_details' => $this->Employees_model->get_by_id($row->Employee),
 	    );
+            $this->load->view('admin/header');
             $this->load->view('user_access/user_access_read', $data);
+            $this->load->view('admin/footer');
         } else {
             $this->session->set_flashdata('message', 'Record Not Found');
             redirect(site_url('user_access'));

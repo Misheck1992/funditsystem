@@ -18,20 +18,14 @@
     <form method="post" action="<?php echo $action; ?>" id="depositForm">
         <div class="row">
             <div class="col-lg-8">
-                <!-- Customer & Deposit Number -->
+                <!-- Customer -->
                 <div class="fd-card">
                     <div class="fd-card-header">
-                        <span class="fd-card-title">Customer & Reference</span>
+                        <span class="fd-card-title">Customer</span>
                     </div>
                     <div class="fd-card-body">
                         <div class="row">
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label>Deposit Number</label>
-                                    <input type="text" name="deposit_number" class="form-control" value="<?php echo $deposit_number; ?>" readonly style="background: #f8f9fa;">
-                                </div>
-                            </div>
-                            <div class="col-md-8">
+                            <div class="col-md-12">
                                 <div class="form-group">
                                     <label>Customer <span style="color: #d93025;">*</span></label>
                                     <select name="customer_id" class="form-control select2" required>

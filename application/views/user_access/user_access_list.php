@@ -55,7 +55,7 @@
 				<?php
 				}
 				?>
-				<a href="<?php echo base_url('user_access/red/'.$user_access->Employee)?>" class="btn btn-info" ><i class="os-icon os-icon-eye"></i>View</a>
+				<a href="<?php echo base_url('user_access/read/'.$user_access->Employee)?>" class="btn btn-info" ><i class="os-icon os-icon-eye"></i>View</a>
 				<a href="<?php echo base_url('user_access/update/'.$user_access->Employee)?>" class="btn btn-success"><i class="os-icon os-icon-pencil-12"></i>Edit</a>
 
 

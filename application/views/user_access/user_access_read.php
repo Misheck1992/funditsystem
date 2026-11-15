@@ -1,21 +1,19 @@
-<!doctype html>
-<html>
-    <head>
-        <title>harviacode.com - codeigniter crud generator</title>
-        <link rel="stylesheet" href="<?php echo base_url('assets/bootstrap/css/bootstrap.min.css') ?>"/>
-        <style>
-            body{
-                padding: 15px;
-            }
-        </style>
-    </head>
-    <body>
-        <h2 style="margin-top:0px">User_access Read</h2>
-        <table class="table">
-	    <tr><td>Password</td><td><?php echo $Password; ?></td></tr>
-	    <tr><td>Employee</td><td><?php echo $Employee; ?></td></tr>
-	    <tr><td>Status</td><td><?php echo $Status; ?></td></tr>
-	    <tr><td></td><td><a href="<?php echo site_url('user_access') ?>" class="btn btn-default">Cancel</a></td></tr>
-	</table>
-        </body>
-</html>
+<?php
+$esc = function ($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); };
+$employee_name = $employee_details ? trim(($employee_details->Firstname ?? '') . ' ' . ($employee_details->Lastname ?? '')) : '';
+?>
+<div class="main-content">
+    <div class="page-header"><h2 class="header-title">User details</h2></div>
+    <div class="card"><div class="card-body">
+        <div class="table-responsive"><table class="table">
+            <tbody>
+                <tr><th>Username</th><td><?= $esc($AccessCode) ?></td></tr>
+                <tr><th>Employee</th><td><?= $esc($employee_name ?: 'Employee #' . $Employee) ?></td></tr>
+                <tr><th>Employee ID</th><td><?= (int) $Employee ?></td></tr>
+                <tr><th>Email</th><td><?= $esc($employee_details->EmailAddress ?? 'Not recorded') ?></td></tr>
+                <tr><th>Status</th><td><?= $esc($Status) ?></td></tr>
+            </tbody>
+        </table></div>
+        <a href="<?= site_url('user_access') ?>" class="btn btn-light">Back to users</a>
+    </div></div>
+</div>

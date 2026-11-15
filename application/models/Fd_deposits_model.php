@@ -93,8 +93,16 @@ class Fd_deposits_model extends CI_Model
      */
     function insert($data)
     {
-        $this->db->insert($this->table, $data);
-        return $this->db->insert_id();
+        // Allocate at save time, including when two users opened the same form.
+        $lock = $this->db->query("SELECT GET_LOCK(CONCAT(DATABASE(), ':fd_deposit_number'), 10) AS acquired")->row();
+        if (!$lock || (int) $lock->acquired !== 1) return false;
+        try {
+            $data['deposit_number'] = $this->generate_deposit_number();
+            if (!$this->db->insert($this->table, $data)) return false;
+            return $this->db->insert_id();
+        } finally {
+            $this->db->query("SELECT RELEASE_LOCK(CONCAT(DATABASE(), ':fd_deposit_number'))");
+        }
     }
 
     /**
@@ -120,12 +128,10 @@ class Fd_deposits_model extends CI_Model
      */
     function generate_deposit_number()
     {
-        $this->db->select_max('id');
-        $query = $this->db->get($this->table);
-        $row = $query->row();
-
-        $next_id = ($row && $row->id) ? $row->id + 1 : 1;
-        return 'FDD' . str_pad($next_id, 5, '0', STR_PAD_LEFT);
+        $row = $this->db->query("SELECT MAX(CAST(SUBSTRING(deposit_number, 4) AS UNSIGNED)) AS last_number
+            FROM " . $this->db->escape_identifiers($this->table) . " WHERE deposit_number REGEXP '^FDD[0-9]+$'")->row();
+        $next_number = (int) ($row->last_number ?? 0) + 1;
+        return 'FDD' . str_pad($next_number, 5, '0', STR_PAD_LEFT);
     }
 
     /**

@@ -622,7 +622,6 @@ class Fixed_deposits extends CI_Controller
         $data['selected_customer'] = $customer_id;
 
         // Form field defaults
-        $data['deposit_number'] = $this->Fd_deposits_model->generate_deposit_number();
         $data['customer_id'] = set_value('customer_id', $customer_id);
         $data['principal_amount'] = set_value('principal_amount', '');
         $data['interest_rate'] = set_value('interest_rate', '');
@@ -654,7 +653,6 @@ class Fixed_deposits extends CI_Controller
             $maturity_date = calculate_maturity_date($start_date, $duration);
 
             $deposit_data = array(
-                'deposit_number' => $this->input->post('deposit_number', TRUE),
                 'customer_id' => $this->input->post('customer_id', TRUE),
                 'principal_amount' => $principal,
                 'current_principal' => $principal,
@@ -672,6 +670,11 @@ class Fixed_deposits extends CI_Controller
             );
 
             $deposit_id = $this->Fd_deposits_model->insert($deposit_data);
+            if (!$deposit_id) {
+                $this->session->set_flashdata('error', 'The deposit could not be created. Please try again.');
+                redirect('Fixed_deposits/deposit_create');
+                return;
+            }
 
             // Generate quarterly schedule if payment option is QUARTERLY
             if ($deposit_data['payment_option'] == 'QUARTERLY') {
@@ -1064,6 +1067,11 @@ class Fixed_deposits extends CI_Controller
             );
 
             $new_deposit_id = $this->Fd_deposits_model->insert($new_deposit_data);
+            if (!$new_deposit_id) {
+                show_error('Unable to allocate a deposit number. Please try again.');
+                return;
+            }
+            $new_deposit_data['deposit_number'] = $this->Fd_deposits_model->get_by_id($new_deposit_id)->deposit_number;
 
             // Generate quarterly schedule for new deposit if QUARTERLY
             if ($deposit->payment_option == 'QUARTERLY') {
@@ -1443,6 +1451,11 @@ class Fixed_deposits extends CI_Controller
         );
 
         $new_deposit_id = $this->Fd_deposits_model->insert($new_deposit_data);
+        if (!$new_deposit_id) {
+            show_error('Unable to allocate a deposit number. Please try again.');
+            return;
+        }
+        $new_deposit_data['deposit_number'] = $this->Fd_deposits_model->get_by_id($new_deposit_id)->deposit_number;
 
         // Generate schedule for new deposit
         $this->Fd_schedules_model->generate_quarterly_schedule(
