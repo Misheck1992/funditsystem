@@ -22,6 +22,7 @@ class Fd_schedules_model extends CI_Model
      */
     function get_all()
     {
+        $this->db->where("EXISTS (SELECT 1 FROM fd_deposits d WHERE d.id=fd_quarterly_schedules.deposit_id AND d.status<>'DELETED')", null, false);
         $this->db->order_by('year', 'ASC');
         $this->db->order_by('quarter', 'ASC');
         return $this->db->get($this->table)->result();

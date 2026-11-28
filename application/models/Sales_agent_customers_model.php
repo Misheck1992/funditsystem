@@ -90,7 +90,7 @@ class Sales_agent_customers_model extends CI_Model
     public function loan_scope($alias = 'l')
     {
         $uid = (int) $this->session->userdata('user_id');
-        return "(($alias.customer_type='individual' AND EXISTS (SELECT 1 FROM individual_customers sc
+        return "$alias.loan_status <> 'DELETED' AND (($alias.customer_type='individual' AND EXISTS (SELECT 1 FROM individual_customers sc
             WHERE sc.id=$alias.loan_customer AND sc.added_by=$uid)) OR
             ($alias.customer_type IN ('institution','corporate') AND EXISTS (SELECT 1 FROM corporate_customers sc
             WHERE sc.id=$alias.loan_customer AND sc.added_by=$uid)))";

@@ -39,7 +39,7 @@ class Individual_customers_model extends CI_Model
     function get_group_customers()
     {
         $this->db->select("*")
-            ->from('loan')
+            ->from('loan')->where('loan.loan_status !=', 'DELETED')
             ->join('groups','groups.group_id =loan.loan_customer')
 
 			->join('individual_customers','individual_customers.id = loan.loan_customer');

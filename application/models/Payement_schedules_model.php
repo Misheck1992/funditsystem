@@ -19,36 +19,36 @@ class Payement_schedules_model extends CI_Model
     function get_all()
     {
         $this->db->order_by($this->id, $this->order);
-        return $this->db->get($this->table)->result();
+        return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->result();
     }
     function get_all_by_id($id)
     {
         $this->db->select('*');
         $this->db->order_by($this->id, $this->order);
-        $this->db->join('loan','loan.loan_id = payement_schedules.loan_id');
+        $this->db->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id');
         $this->db->where('payement_schedules.loan_id',$id);
-        return $this->db->get($this->table)->result();
+        return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->result();
     }
     function get_next($pay_number,$id)
     {
 
         $this->db->where('loan_id',$id);
         $this->db->where('payment_number',$pay_number);
-        return $this->db->get($this->table)->row();
+        return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->row();
     }
 
     // get data by id
     function get_by_id($id)
     {
         $this->db->where($this->id, $id);
-        return $this->db->get($this->table)->row();
+        return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->row();
     }
 
     // Controllers that write the transfer-linked receipt pass false to avoid a
     // second, randomly referenced repayment for the same cash movement.
     public function new_pay($loan_number,$pay_number,$amount, $date, $acrued=0, $record_receipt=true)
 	{
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->where('payment_number', $pay_number);
         $get_real_amount = $this->db->get()->row();
@@ -61,7 +61,7 @@ class Payement_schedules_model extends CI_Model
 		} else {
 			// Also check loan product calculation type as fallback
 			$this->db->select('lp.calculation_type');
-			$this->db->from('loan l');
+			$this->db->from('loan l')->where('l.loan_status !=', 'DELETED');
 			$this->db->join('loan_products lp', 'l.loan_product = lp.loan_product_id');
 			$this->db->where('l.loan_id', $loan_number);
 			$product_check = $this->db->get()->row();
@@ -107,7 +107,7 @@ if($is_bullet)
 		$this->db->where('loan_id', $loan_number);
 		$this->db->where('payment_number', $pay_number);
 		$this->db->update($this->table,$data);
-		$this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+		$this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
 
 		// Close the loan
 		$this->db->where('loan_id', $loan_number)->
@@ -193,7 +193,7 @@ elseif(intval($amount) > intval($to_pay)) {
             $our_amount = $amount;
 //get all loans
             $this->db->select("*")
-                ->from($this->table)
+                ->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
 
                 ->where('loan_id', $loan_number)
                 ->where('status', 'NOT PAID');
@@ -241,7 +241,7 @@ elseif(intval($amount) > intval($to_pay)) {
                     $this->db->where('loan_id', $loan_number);
                     $this->db->where('payment_number', $lr->payment_number);
                     $this->db->update($this->table,$data);
-                    $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$lr->payment_number+1));
+                    $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$lr->payment_number+1));
                     $count_schedules = $this->count_payments($loan_number);
                     if(intval($count_schedules) == intval($lr->payment_number)){
                         $this->db->where('loan_id', $loan_number)->
@@ -272,7 +272,7 @@ elseif(intval($amount) > intval($to_pay)) {
                     $this->db->where('loan_id', $loan_number);
                     $this->db->where('payment_number', $lr->payment_number);
                     $this->db->update($this->table,$data);
-                    $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$lr->payment_number+1));
+                    $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$lr->payment_number+1));
                     $count_schedules = $this->count_payments($loan_number);
                     if(intval($count_schedules) == intval($lr->payment_number)){
                         $this->db->where('loan_id', $loan_number)->
@@ -313,7 +313,7 @@ elseif(intval($to_pay) === intval($amount)){
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
             $count_schedules = $this->count_payments($loan_number);
             if(intval($count_schedules) == intval($pay_number)){
                 $this->db->where('loan_id', $loan_number)->
@@ -341,7 +341,7 @@ else{
    }
     }
     public function new_pay_old($loan_number,$pay_number,$amount,$paid_date){
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->where('payment_number', $pay_number);
         $get_real_amount = $this->db->get()->row();
@@ -378,7 +378,7 @@ else{
                     $this->db->where('loan_id', $loan_number);
                     $this->db->where('payment_number', $pay_number);
                     $this->db->update($this->table,$data);
-                    $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                    $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                     $count_schedules = $this->count_payments($loan_number);
                     if(intval($count_schedules) == intval($pay_number)){
                         $this->db->where('loan_id', $loan_number)->
@@ -422,7 +422,7 @@ else{
                 $this->db->where('loan_id', $loan_number);
                 $this->db->where('payment_number', $pay_number);
                 $this->db->update($this->table,$data);
-                $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                 $count_schedules = $this->count_payments($loan_number);
                 if(intval($count_schedules) == intval($pay_number)){
                     $this->db->where('loan_id', $loan_number)->
@@ -521,7 +521,7 @@ else{
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
             $count_schedules = $this->count_payments($loan_number);
             if(intval($count_schedules) == intval($pay_number)){
                 $this->db->where('loan_id', $loan_number)->
@@ -572,7 +572,7 @@ else{
                     $this->db->where('loan_id', $loan_number);
                     $this->db->where('payment_number', $pay_number);
                     $this->db->update($this->table,$data);
-                    $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                    $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                     $count_schedules = $this->count_payments($loan_number);
                     if(intval($count_schedules) == intval($pay_number)){
                         $this->db->where('loan_id', $loan_number)->
@@ -616,7 +616,7 @@ else{
                 $this->db->where('loan_id', $loan_number);
                 $this->db->where('payment_number', $pay_number);
                 $this->db->update($this->table,$data);
-                $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                 $count_schedules = $this->count_payments($loan_number);
                 if(intval($count_schedules) == intval($pay_number)){
                     $this->db->where('loan_id', $loan_number)->
@@ -680,7 +680,7 @@ else{
             $the_current_amount = $amount;
 
 
-            $this->db->select("*")->from($this->table);
+            $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $the_current_payment_number);
             $get_real_amount = $this->db->get()->row();
@@ -712,7 +712,7 @@ else{
                 $this->db->insert('transactions',$transaction);
 
                 $the_current_amount = $the_current_amount - ($get_real_amount->amount - $get_real_amount->paid_amount);
-                $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$the_current_payment_number+1));
+                $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$the_current_payment_number+1));
                 $count_schedules = $this->count_payments($loan_number);
                 if(intval($count_schedules) == intval($the_current_payment_number)){
                     $this->db->where('loan_id', $loan_number)->
@@ -755,7 +755,7 @@ else{
 
     public function new_late_pay($loan_number,$pay_number,$amount,$paid_date)
     {
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->where('payment_number', $pay_number);
         $get_real_amount = $this->db->get()->row();
@@ -790,7 +790,7 @@ else{
                     $this->db->where('loan_id', $loan_number);
                     $this->db->where('payment_number', $pay_number);
                     $this->db->update($this->table,$data);
-                    $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                    $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                     $count_schedules = $this->count_payments($loan_number);
                     if(intval($count_schedules) == intval($pay_number)){
                         $this->db->where('loan_id', $loan_number)->
@@ -834,7 +834,7 @@ else{
                 $this->db->where('loan_id', $loan_number);
                 $this->db->where('payment_number', $pay_number);
                 $this->db->update($this->table,$data);
-                $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                 $count_schedules = $this->count_payments($loan_number);
                 if(intval($count_schedules) == intval($pay_number)){
                     $this->db->where('loan_id', $loan_number)->
@@ -935,7 +935,7 @@ else{
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
             $count_schedules = $this->count_payments($loan_number);
             if(intval($count_schedules) == intval($pay_number)){
                 $this->db->where('loan_id', $loan_number)->
@@ -986,7 +986,7 @@ else{
                     $this->db->where('loan_id', $loan_number);
                     $this->db->where('payment_number', $pay_number);
                     $this->db->update($this->table,$data);
-                    $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                    $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                     $count_schedules = $this->count_payments($loan_number);
                     if(intval($count_schedules) == intval($pay_number)){
                         $this->db->where('loan_id', $loan_number)->
@@ -1030,7 +1030,7 @@ else{
                 $this->db->where('loan_id', $loan_number);
                 $this->db->where('payment_number', $pay_number);
                 $this->db->update($this->table,$data);
-                $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+                $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
                 $count_schedules = $this->count_payments($loan_number);
                 if(intval($count_schedules) == intval($pay_number)){
                     $this->db->where('loan_id', $loan_number)->
@@ -1094,7 +1094,7 @@ else{
             $the_current_amount = $amount;
 
 
-            $this->db->select("*")->from($this->table);
+            $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $the_current_payment_number);
             $get_real_amount = $this->db->get()->row();
@@ -1126,7 +1126,7 @@ else{
                 $this->db->insert('transactions',$transaction);
 
                 $the_current_amount = $the_current_amount - ($get_real_amount->amount - $get_real_amount->paid_amount);
-                $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$the_current_payment_number+1));
+                $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$the_current_payment_number+1));
                 $count_schedules = $this->count_payments($loan_number);
                 if(intval($count_schedules) == intval($the_current_payment_number)){
                     $this->db->where('loan_id', $loan_number)->
@@ -1168,7 +1168,7 @@ else{
     }
 
     public function finish_pay($loan_number,$pay_number,$amount, $paid_date){
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->where('payment_number', $pay_number);
 
@@ -1181,7 +1181,7 @@ else{
         $this->db->where('loan_id', $loan_number);
         $this->db->where('payment_number', $pay_number);
         $this->db->update($this->table,$data);
-        $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+        $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
         $this->db->where('loan_id', $loan_number)->
         update('loan',array('loan_status'=>'CLOSED'));
         $transaction = array(
@@ -1200,7 +1200,7 @@ else{
 
     }
     function count_payments($loan_number){
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         return $this->db->count_all_results();
     }
@@ -1213,7 +1213,7 @@ else{
      */
     function check_and_close_loan_if_paid($loan_id) {
         // Get loan details
-        $loan = $this->db->where('loan_id', $loan_id)->get('loan')->row();
+        $loan = $this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->get('loan')->row();
         if (!$loan || $loan->loan_status == 'CLOSED') {
             return false;
         }
@@ -1225,7 +1225,7 @@ else{
         // Get total amount paid
         $this->db->select_sum('paid_amount', 'total_paid');
         $this->db->where('loan_id', $loan_id);
-        $total_paid_result = $this->db->get($this->table)->row();
+        $total_paid_result = $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->row();
         $total_paid = $total_paid_result->total_paid ?? 0;
 
         // For bullet loans, calculate actual payoff amount (includes accrued interest)
@@ -1242,14 +1242,14 @@ else{
                 // Fallback to scheduled amount if calculation fails
                 $this->db->select_sum('amount', 'total_due');
                 $this->db->where('loan_id', $loan_id);
-                $total_due_result = $this->db->get($this->table)->row();
+                $total_due_result = $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->row();
                 $total_due = $total_due_result->total_due ?? 0;
             }
         } else {
             // For non-bullet loans, use scheduled amount
             $this->db->select_sum('amount', 'total_due');
             $this->db->where('loan_id', $loan_id);
-            $total_due_result = $this->db->get($this->table)->row();
+            $total_due_result = $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->row();
             $total_due = $total_due_result->total_due ?? 0;
         }
 
@@ -1271,7 +1271,7 @@ else{
 
             // Close the loan
             $this->db->where('loan_id', $loan_id);
-            $this->db->update('loan', array(
+            $this->db->where('loan.loan_status !=', 'DELETED')->update('loan', array(
                 'loan_status' => 'CLOSED',
                 'paid_off' => 'Yes'
             ));
@@ -1292,13 +1292,13 @@ else{
         return false;
     }
     function count_full_paid_payments($loan_id){
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where("(status = 'PAID') AND loan_id = $loan_id");
         $count = $this->db->count_all_results();
         return  $count ;
     }
     function count_partial_paid_payments($loan_id){
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where("(partial_paid = 'YES') AND loan_id = $loan_id");
         $count = $this->db->count_all_results();
         return  $count ;
@@ -1306,7 +1306,7 @@ else{
     function pay($loan_number,$pay_number,$amount,$paid_date)
     {
 //get payment id
-        $this->db->select("*")->from($this->table);
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->where('payment_number', $pay_number);
         $get_real_amount = $this->db->get()->row();
@@ -1319,7 +1319,7 @@ else{
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-//            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+//            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
             $transaction = array(
                 'ref' => "GF.".date('Y').date('m').date('d').'.'.rand(100,999),
                 'loan_id' => $loan_number,
@@ -1344,7 +1344,7 @@ else{
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
             $transaction = array(
                 'ref' => "GF.".date('Y').date('m').date('d').'.'.rand(100,999),
                 'loan_id' => $loan_number,
@@ -1366,7 +1366,7 @@ else{
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-//            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$pay_number+1));
+//            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$pay_number+1));
             $transaction = array(
                 'ref' => "GF.".date('Y').date('m').date('d').'.'.rand(100,999),
                 'loan_id' => $loan_number,
@@ -1387,7 +1387,7 @@ else{
     }
     public function sum_interests($from,$to){
         $this->db->select('SUM(interest) as interest');
-        $this->db->from('payement_schedules')->where('status','PAID');
+        $this->db->from('payement_schedules')->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->where('status','PAID');
 
         // $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 
@@ -1399,8 +1399,8 @@ else{
         return $this->db->get()->row();
     }
     public function bad_debits($from,$to){
-        $this->db->select('SUM(principal) as principal')->join('loan','loan.loan_id=payement_schedules.loan_id');
-        $this->db->from('payement_schedules')->where('loan_status','DEFAULTED');
+        $this->db->select('SUM(principal) as principal')->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id=payement_schedules.loan_id');
+        $this->db->from('payement_schedules')->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->where('loan_status','DEFAULTED');
 
         // $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 
@@ -1414,7 +1414,7 @@ else{
     function get_last_payment($loan_number)
     {
         //get last payment info
-        $this->db->from($this->table);
+        $this->db->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->order_by('payment_schedule', 'DESC');
         $this->db->limit(1);
@@ -1430,7 +1430,7 @@ else{
     function get_first_payment($loan_number)
     {
         //get last payment info
-        $this->db->from($this->table);
+        $this->db->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         $this->db->where('loan_id', $loan_number);
         $this->db->order_by('payment_schedule', 'ASC');
         $this->db->limit(1);
@@ -1453,7 +1453,7 @@ else{
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $arr[$i]);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id'=>$arr[$i]+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$arr[$i]+1));
 
             $transaction = array(
                 'ref' => "GF.".date('Y').date('m').date('d').'.'.rand(100,999),
@@ -1492,7 +1492,7 @@ else{
         $this->db->or_like('paid_date', $q);
         $this->db->or_like('marked_due', $q);
         $this->db->or_like('marked_due_date', $q);
-        $this->db->from($this->table);
+        $this->db->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false);
         return $this->db->count_all_results();
     }
 
@@ -1516,7 +1516,7 @@ else{
         $this->db->or_like('marked_due', $q);
         $this->db->or_like('marked_due_date', $q);
         $this->db->limit($limit, $start);
-        return $this->db->get($this->table)->result();
+        return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get($this->table)->result();
     }
 
     // insert data
@@ -1549,8 +1549,8 @@ else{
                           individual_customers.Firstname as ind_firstname,
                           individual_customers.Lastname as ind_lastname,
                           individual_customers.id as ind_id")
-            ->from($this->table)
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+            ->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->join('individual_customers','individual_customers.id = payement_schedules.customer AND loan.customer_type = "individual"', 'left')
             ->where('payment_schedule <',date('Y-m-d'))
             ->where('payement_schedules.status','NOT PAID')
@@ -1571,8 +1571,8 @@ else{
         $curr_date = $date->format('Y-m-d');
 
 
-        $this->db->select("*")->from($this->table)
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->join('individual_customers','individual_customers.id = payement_schedules.customer')
             ->where('DATE(payment_schedule)',$curr_date)
             ->where('payement_schedules.status','NOT PAID')
@@ -1587,8 +1587,8 @@ else{
         $curr_date = $date->format('m');
 
 
-        $this->db->select("*")->from($this->table)
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->join('individual_customers','individual_customers.id = payement_schedules.customer')
             ->where('MONTH(payment_schedule)',$curr_date)
             ->where('payement_schedules.status','NOT PAID')
@@ -1605,8 +1605,8 @@ else{
 
 
 
-        $this->db->select("*")->from($this->table)
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+        $this->db->select("*")->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->join('individual_customers','individual_customers.id = payement_schedules.customer');
         $this->db->where('payment_schedule >=', $week_start);
         $this->db->where('payment_schedule <=', $week_end);
@@ -1621,7 +1621,7 @@ else{
     {
 
         $this->db->select_sum("paid_amount")
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->where('loan.loan_status','ACTIVE')
             ->where('status','PAID');
 
@@ -1640,7 +1640,7 @@ else{
     {
 
         $this->db->select_sum('amount')
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->where('loan.loan_status','ACTIVE');
 
 
@@ -1657,7 +1657,7 @@ else{
     function get_filter_projection_principal($from,$to)
     {
         $this->db->select_sum('principal')
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->where('loan.loan_status','ACTIVE');
 
         $this->db->where('payment_schedule BETWEEN "'. date('Y-m-d', strtotime($from)). '" and "'. date('Y-m-d', strtotime($to)).'"');
@@ -1673,7 +1673,7 @@ else{
     function get_filter_projection_interest($from,$to)
     {
         $this->db->select_sum('interest')
-            ->join('loan','loan.loan_id = payement_schedules.loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
             ->where('loan.loan_status','ACTIVE');
 
 
@@ -1708,13 +1708,13 @@ else{
 		$this->db->or_where('partial_paid', 'YES');
 		$this->db->group_end();
 		$this->db->order_by('payment_number', 'ASC');
-		return $this->db->get('payement_schedules')->result();
+		return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get('payement_schedules')->result();
 	}
 	function get_payment_by_l($loan_id, $payment_no) {
 		$this->db->where('loan_id', $loan_id);
 		$this->db->where('payment_number', $payment_no);
 
-		return $this->db->get('payement_schedules')->row();
+		return $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get('payement_schedules')->row();
 	}
 
 	/**
@@ -1737,7 +1737,7 @@ else{
 		// Also order by payment_number as a secondary sort in case multiple payments were made on the same day
 		$this->db->order_by('payment_number', 'DESC');
 		$this->db->limit(1);
-		$result = $this->db->get('payement_schedules')->row();
+		$result = $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get('payement_schedules')->row();
 
 		return $result;
 	}
@@ -1751,7 +1751,7 @@ else{
 		$this->db->select_sum('principal');
 		$this->db->where('loan_id', $loan_id);
 		$this->db->where('status', 'NOT PAID');
-		$result = $this->db->get('payement_schedules')->row();
+		$result = $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get('payement_schedules')->row();
 
 		$principal = isset($result->principal) ? $result->principal : 0;
 
@@ -1759,7 +1759,7 @@ else{
 		$this->db->select('principal, paid_amount');
 		$this->db->where('loan_id', $loan_id);
 		$this->db->where('partial_paid', 'YES');
-		$partial_paid = $this->db->get('payement_schedules')->result();
+		$partial_paid = $this->db->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)->get('payement_schedules')->result();
 
 		foreach ($partial_paid as $schedule) {
 			// Calculate the proportion of principal that's been paid
@@ -1781,8 +1781,8 @@ else{
 						  individual_customers.Firstname as ind_firstname,
 						  individual_customers.Lastname as ind_lastname,
 						  individual_customers.id as ind_id")
-			->from($this->table)
-			->join('loan','loan.loan_id = payement_schedules.loan_id')
+			->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
+			->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = payement_schedules.loan_id')
 			->join('individual_customers','individual_customers.id = payement_schedules.customer AND loan.customer_type = "individual"', 'left')
 			->where('payement_schedules.status','NOT PAID')
 			->where('loan.loan_status','ACTIVE');
@@ -1833,7 +1833,7 @@ else{
 	public function calculate_payoff_amount($loan_id, $date)
 	{
 		$this->db->select('SUM(amount - paid_amount) AS overdue_amount')
-				 ->from($this->table)
+				 ->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
 				 ->where('loan_id', $loan_id)
 				 ->where('status !=', 'PAID')
 				 ->where('payment_schedule <=', $date);
@@ -1841,7 +1841,7 @@ else{
 		$overdue_amount = $overdue->overdue_amount ? (float)$overdue->overdue_amount : 0;
 
 		$this->db->select('SUM(principal) AS future_principal, SUM(interest) AS interest_waived')
-				 ->from($this->table)
+				 ->from($this->table)->where("NOT EXISTS (SELECT 1 FROM loan hidden_loan WHERE hidden_loan.loan_id=payement_schedules.loan_id AND hidden_loan.loan_status='DELETED')", null, false)
 				 ->where('loan_id', $loan_id)
 				 ->where('status !=', 'PAID')
 				 ->where('payment_schedule >', $date);
@@ -1887,7 +1887,7 @@ else{
 		$this->db->update($this->table);
 
 		// Close the loan
-		$this->db->where('loan_id', $loan_id)->update('loan', [
+		$this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->update('loan', [
 			'loan_status' => 'CLOSED',
 			'paid_off'    => 'Yes',
 		]);
@@ -1911,7 +1911,7 @@ else{
 		}
 
 		// Log the settlement (outside transaction - log failure should not roll back the payment)
-		$loan = $this->db->where('loan_id', $loan_id)->get('loan')->row();
+		$loan = $this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->get('loan')->row();
 		if ($loan) {
 			$currency      = $this->db->where('currency_id', $loan->currency)->get('currencies')->row();
 			$currency_code = $currency ? $currency->currency_code : '';

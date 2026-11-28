@@ -601,7 +601,7 @@ class Lmodel extends CI_Model
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 		if($status !=""){
@@ -612,7 +612,7 @@ class Lmodel extends CI_Model
 	}
 	function  get_all2(){
 		$this->db->select("*")
-			->from($this->table);
+			->from($this->table)->where('loan.loan_status !=', 'DELETED');
 		$this->db->where('loan_status',"CLOSED");
 		$this->db->order_by('loan.loan_id', 'DESC');
 		return $this->db->get()->result();
@@ -621,7 +621,7 @@ class Lmodel extends CI_Model
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 		if($status !=""){
@@ -636,7 +636,7 @@ class Lmodel extends CI_Model
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -649,7 +649,7 @@ class Lmodel extends CI_Model
 	function track_individual($user)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 		if($user !=""){
@@ -661,7 +661,7 @@ class Lmodel extends CI_Model
 	function loan_user($id)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -671,7 +671,7 @@ class Lmodel extends CI_Model
 	}
 	public function sum_loans($from ,$to){
 		$this->db->select('SUM(loan_principal) as total');
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 //	$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 		// $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 		$this->db->where('disbursed','Yes');
@@ -685,7 +685,7 @@ class Lmodel extends CI_Model
 	public  function update_defaulters(){
 		$get_days = check_exist_in_table('settings','settings_id ',1);
 		$this->db->select("*")
-			->from($this->table);
+			->from($this->table)->where('loan.loan_status !=', 'DELETED');
 		$r = $this->db->get()->result();
 		foreach ($r as $m){
 			$this->db->select_max('payment_schedule')
@@ -699,7 +699,7 @@ class Lmodel extends CI_Model
 //				echo $result->payment_schedule.' '.$date;
 
 				$this->db->where('loan_id',$m->loan_id)
-					->update('loan',array('loan_status'=>'DEFAULTED'));
+					->where('loan.loan_status !=', 'DELETED')->update('loan',array('loan_status'=>'DEFAULTED'));
 			}
 		}
 
@@ -707,7 +707,7 @@ class Lmodel extends CI_Model
 	}
 	public function count_disbursed_loans($from,$to){
 		$this->db->select('*');
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 		$this->db->where('disbursed','Yes');
 		if($from !="" && $to !=""){
 			$this->db->where('loan_added_date BETWEEN "'. date('Y-m-d', strtotime($from)). '" and "'. date('Y-m-d', strtotime($to)).'"');
@@ -717,7 +717,7 @@ class Lmodel extends CI_Model
 	}
 	public function sum_total($from,$to){
 		$this->db->select('*,loan.loan_principal as lm');
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 		$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 		// $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 		$this->db->where('disbursed','Yes');
@@ -729,7 +729,7 @@ class Lmodel extends CI_Model
 		return $this->db->get()->result();
 	}public function sum_total_par(){
 	$this->db->select('*,loan.loan_principal as lm');
-	$this->db->from('loan');
+	$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 	$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 	// $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 	$this->db->where('disbursed','Yes');
@@ -740,12 +740,12 @@ class Lmodel extends CI_Model
 	public function sum_total2($q){
 		if(!empty($q)){
 			$this->db->select('*,loan.loan_principal as lm');
-			$this->db->from('loan');
+			$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 			$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 			$this->db->where('loan_status','ACTIVE');
 		}else{
 			$this->db->select('*,loan.loan_principal as lm');
-			$this->db->from('loan');
+			$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 			$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 			$this->db->where('loan_status','ACTIVE');
 
@@ -779,7 +779,7 @@ class Lmodel extends CI_Model
 			   ON CC.loan_id = AA.loan_id
 			   
 			   
-		   GROUP BY AA.loan_id
+		   WHERE AA.loan_status <> \'DELETED\' GROUP BY AA.loan_id
 		   ORDER BY AA.loan_id
 		');
 
@@ -796,7 +796,7 @@ class Lmodel extends CI_Model
 	{
 
 		$this->db->select("*,employees.Firstname as efname, employees.Lastname as elname,individual_customers.Firstname as cfname,individual_customers.Lastname as clname,individual_customers.id as cid")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer')
 			->join('employees','employees.id = loan.loan_added_by');
@@ -820,7 +820,7 @@ class Lmodel extends CI_Model
 	{
 		$this->db->order_by($this->id, $this->order);
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -834,7 +834,7 @@ class Lmodel extends CI_Model
 	function get_by_id($id)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('individual_customers','individual_customers.id = loan.loan_customer');
 //			->join('employees','employees.id = loan.loan_added_by');
@@ -844,6 +844,7 @@ class Lmodel extends CI_Model
 
 	// get total rows
 	function total_rows($q = NULL) {
+        $this->db->group_start();
 		$this->db->like('loan_id', $q);
 		$this->db->or_like('loan_number', $q);
 		$this->db->or_like('loan_product', $q);
@@ -859,12 +860,14 @@ class Lmodel extends CI_Model
 		$this->db->or_like('loan_approved_by', $q);
 		$this->db->or_like('loan_status', $q);
 		$this->db->or_like('loan_added_date', $q);
-		$this->db->from($this->table);
+        $this->db->group_end();
+		$this->db->from($this->table)->where('loan.loan_status !=', 'DELETED');
 		return $this->db->count_all_results();
 	}
 
 	// get data with limit and search
 	function get_limit_data($limit, $start = 0, $q = NULL) {
+        $this->db->group_start();
 		$this->db->order_by($this->id, $this->order);
 		$this->db->like('loan_id', $q);
 		$this->db->or_like('loan_number', $q);
@@ -881,8 +884,9 @@ class Lmodel extends CI_Model
 		$this->db->or_like('loan_approved_by', $q);
 		$this->db->or_like('loan_status', $q);
 		$this->db->or_like('loan_added_date', $q);
+        $this->db->group_end();
 		$this->db->limit($limit, $start);
-		return $this->db->get($this->table)->result();
+		return $this->db->where('loan.loan_status !=', 'DELETED')->get($this->table)->result();
 	}
 
 	// insert data
@@ -894,11 +898,13 @@ class Lmodel extends CI_Model
 	// update data
 	function update($id, $data)
 	{
+		$this->db->where('loan_status !=','DELETED');
 		$this->db->where($this->id, $id);
 		$this->db->update($this->table, $data);
 	}
 	function update1($id, $data)
 	{
+		$this->db->where('loan_status !=','DELETED');
 		$this->db->where('loan_customer', $id);
 		$this->db->update($this->table, $data);
 	}
@@ -906,15 +912,13 @@ class Lmodel extends CI_Model
 	// delete data
 	function delete($id)
 	{
-		$this->db->where($this->id, $id);
-		$this->db->delete($this->table);
+        return false; // Loans are retained; use Delete_loans.
 	}
 
 	// delete data
 	function delete_data($id)
 	{
-		$this->db->where($this->id, $id);
-		$this->db->delete($this->table_d);
+        return false; // Loans are retained; use Delete_loans.
 	}
 
 

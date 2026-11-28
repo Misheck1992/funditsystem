@@ -1,4 +1,16 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+<style>
+.fd-page .fd-row-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;vertical-align:middle}
+.fd-page .fd-row-actions form{display:inline-flex;margin:0;padding:0}
+.fd-page .fd-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;min-width:34px;padding:0;border:1px solid transparent;border-radius:8px;font-size:14px;line-height:1;text-decoration:none;cursor:pointer;transition:background-color .15s,border-color .15s}
+.fd-page .fd-action-view{color:#1a73e8;background:#edf4ff;border-color:#dce9ff}
+.fd-page .fd-action-interest{color:#168247;background:#edf8f1;border-color:#d9efdf}
+.fd-page .fd-action-delete{color:#dc3545;background:#fff1f2;border-color:#f9dce0}
+.fd-page .fd-action-view:hover{color:#155bb5;background:#dceaff}
+.fd-page .fd-action-interest:hover{color:#126636;background:#d9efdf}
+.fd-page .fd-action-delete:hover{color:#b42332;background:#ffe0e4}
+.fd-page .fd-action:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+</style>
 
 <div class="fd-page">
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -133,10 +145,18 @@
                                     <span class="badge <?php echo $badge; ?>"><?php echo $deposit->status; ?></span>
                                 </td>
                                 <td style="text-align: center;">
-                                    <a href="<?php echo site_url('Fixed_deposits/deposit_view/' . $deposit->id); ?>" class="btn btn-default btn-sm" title="View"><i class="fas fa-eye"></i></a>
+                                    <div class="fd-row-actions">
+                                    <a href="<?php echo site_url('Fixed_deposits/deposit_view/' . $deposit->id); ?>" class="fd-action fd-action-view" title="View deposit" aria-label="View deposit"><i class="fas fa-eye" aria-hidden="true"></i></a>
                                     <?php if ($deposit->status == 'ACTIVE'): ?>
-                                        <a href="<?php echo site_url('Fixed_deposits/pay_interest/' . $deposit->id); ?>" class="btn btn-default btn-sm" title="Interest" style="color: #1e8e3e;"><i class="fas fa-coins"></i></a>
+                                        <a href="<?php echo site_url('Fixed_deposits/pay_interest/' . $deposit->id); ?>" class="fd-action fd-action-interest" title="Pay interest" aria-label="Pay interest"><i class="fas fa-coins" aria-hidden="true"></i></a>
                                     <?php endif; ?>
+                                    <?php if (has_access('Fixed_deposits/deposits')): ?>
+                                    <form method="post" action="<?php echo site_url('Fixed_deposits/deposit_delete/' . (int)$deposit->id); ?>" style="display:inline-block" onsubmit="return confirm('Delete this incorrect fixed deposit? It will be excluded from lists and totals. Its number will remain reserved.');">
+                                        <?php if ($this->config->item('csrf_protection')): ?><input type="hidden" name="<?php echo $this->security->get_csrf_token_name(); ?>" value="<?php echo $this->security->get_csrf_hash(); ?>"><?php endif; ?>
+                                        <button type="submit" class="fd-action fd-action-delete" title="Delete deposit" aria-label="Delete deposit"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                    </form>
+                                    <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

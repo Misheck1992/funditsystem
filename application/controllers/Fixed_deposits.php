@@ -118,7 +118,7 @@ class Fixed_deposits extends CI_Controller
                     `accrued_interest` decimal(18,2) DEFAULT 0,
                     `paid_interest` decimal(18,2) DEFAULT 0,
                     `last_accrual_date` date,
-                    `status` enum('ACTIVE','MATURED','CLOSED','MERGED') DEFAULT 'ACTIVE',
+                    `status` enum('ACTIVE','MATURED','CLOSED','MERGED','DELETED') DEFAULT 'ACTIVE',
                     `merged_to_id` int DEFAULT NULL,
                     `notes` text,
                     `created_by` int NOT NULL,
@@ -201,6 +201,12 @@ class Fixed_deposits extends CI_Controller
 
         // Add currency column to deposits if not exists
         $this->_add_column_if_not_exists('fd_deposits', 'currency', "varchar(10) DEFAULT 'ZMW' AFTER `customer_id`");
+        // Extend existing installations without changing historical rows or enum values.
+        $status_column = $this->db->query("SHOW COLUMNS FROM fd_deposits LIKE 'status'")->row();
+        if ($status_column && strpos($status_column->Type, 'enum(') === 0 && strpos($status_column->Type, "'DELETED'") === false) {
+            $type = substr($status_column->Type, 0, -1) . ",'DELETED')";
+            $this->db->query("ALTER TABLE fd_deposits MODIFY status " . $type . " DEFAULT 'ACTIVE'");
+        }
     }
 
     /**
@@ -611,6 +617,47 @@ class Fixed_deposits extends CI_Controller
     /**
      * Create deposit form
      */
+    public function deposit_delete($id)
+    {
+        if (!$this->session->userdata('user_id')) {
+            show_error('Please sign in to delete a fixed deposit.', 403);
+            return;
+        }
+        if ($this->input->method() !== 'post') {
+            show_error('Use the Delete button on the deposits list.', 405);
+            return;
+        }
+        if (!has_access('Fixed_deposits/deposits')) {
+            show_error('You do not have access to manage fixed deposits.', 403);
+            return;
+        }
+        $this->load->helper('logger');
+        $this->db->trans_begin();
+        $deposit = $this->db->query('SELECT * FROM fd_deposits WHERE id=? AND status<>? FOR UPDATE', array((int)$id, 'DELETED'))->row();
+        if (!$deposit) {
+            $this->db->trans_rollback();
+            $this->session->set_flashdata('error', 'Deposit not found or already deleted.');
+            redirect('Fixed_deposits/deposits');
+            return;
+        }
+        $saved = $this->Fd_deposits_model->delete($deposit->id);
+        $logged = $saved && log_activity(array(
+            'user_id'=>$this->session->userdata('user_id'),
+            'activity'=>'Deleted fixed deposit ' . $deposit->deposit_number . ' (#' . $deposit->id . ') for fixed deposit customer #' . $deposit->customer_id,
+            'activity_cate'=>'deletion',
+            // JSON strings also support older deployed logger helpers that insert snapshots directly.
+            'old_data'=>json_encode(array('deposit_id'=>$deposit->id, 'deposit_number'=>$deposit->deposit_number, 'customer_id'=>$deposit->customer_id, 'status'=>$deposit->status, 'principal'=>$deposit->current_principal), JSON_INVALID_UTF8_SUBSTITUTE),
+            'new_data'=>json_encode(array('deposit_id'=>$deposit->id, 'deposit_number'=>$deposit->deposit_number, 'customer_id'=>$deposit->customer_id, 'status'=>'DELETED', 'principal'=>$deposit->current_principal), JSON_INVALID_UTF8_SUBSTITUTE)));
+        if (!$logged || !$this->db->trans_status()) {
+            $this->db->trans_rollback();
+            $this->session->set_flashdata('error', 'Deposit could not be deleted. Please try again.');
+        } else {
+            $this->db->trans_commit();
+            $this->session->set_flashdata('success', 'Fixed deposit ' . $deposit->deposit_number . ' deleted.');
+        }
+        redirect('Fixed_deposits/deposits');
+    }
+
     public function deposit_create($customer_id = null)
     {
         $data['page_title'] = 'New Fixed Deposit';
@@ -1577,6 +1624,7 @@ class Fixed_deposits extends CI_Controller
         // Get deposits
         $this->db->select('d.*, c.customer_number, c.first_name, c.last_name, c.phone_number');
         $this->db->from('fd_deposits d');
+        $this->db->where('d.status !=', 'DELETED');
         $this->db->join('fd_customers c', 'c.id = d.customer_id', 'left');
 
         if ($status) {

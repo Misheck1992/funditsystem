@@ -21,6 +21,7 @@ class Fd_accruals_model extends CI_Model
      */
     function get_all()
     {
+        $this->db->where("EXISTS (SELECT 1 FROM fd_deposits d WHERE d.id=fd_interest_accruals.deposit_id AND d.status<>'DELETED')", null, false);
         $this->db->order_by($this->id, $this->order);
         return $this->db->get($this->table)->result();
     }

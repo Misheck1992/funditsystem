@@ -307,7 +307,7 @@ class Email extends CI_Controller
             case 'active_borrowers':
                 // Customers with active loans
                 $individual = $this->db->select('DISTINCT ic.EmailAddress as email, CONCAT(ic.Firstname, " ", ic.Lastname) as name')
-                    ->from('loan l')
+                    ->from('loan l')->where('l.loan_status !=', 'DELETED')
                     ->join('individual_customers ic', 'ic.id = l.loan_customer AND l.customer_type = "individual"', 'inner')
                     ->where('l.loan_status', 'active')
                     ->where('ic.EmailAddress IS NOT NULL')
@@ -315,7 +315,7 @@ class Email extends CI_Controller
                     ->get()->result();
 
                 $corporate = $this->db->select('DISTINCT cc.contact_email as email, cc.EntityName as name')
-                    ->from('loan l')
+                    ->from('loan l')->where('l.loan_status !=', 'DELETED')
                     ->join('corporate_customers cc', 'cc.id = l.loan_customer AND l.customer_type = "corporate"', 'inner')
                     ->where('l.loan_status', 'active')
                     ->where('cc.contact_email IS NOT NULL')
@@ -328,7 +328,7 @@ class Email extends CI_Controller
             case 'arrears_customers':
                 // Customers in arrears
                 $individual = $this->db->select('DISTINCT ic.EmailAddress as email, CONCAT(ic.Firstname, " ", ic.Lastname) as name')
-                    ->from('loan l')
+                    ->from('loan l')->where('l.loan_status !=', 'DELETED')
                     ->join('individual_customers ic', 'ic.id = l.loan_customer AND l.customer_type = "individual"', 'inner')
                     ->join('payement_schedules ps', 'ps.loan_id = l.loan_id', 'inner')
                     ->where('l.loan_status', 'active')
@@ -339,7 +339,7 @@ class Email extends CI_Controller
                     ->get()->result();
 
                 $corporate = $this->db->select('DISTINCT cc.contact_email as email, cc.EntityName as name')
-                    ->from('loan l')
+                    ->from('loan l')->where('l.loan_status !=', 'DELETED')
                     ->join('corporate_customers cc', 'cc.id = l.loan_customer AND l.customer_type = "corporate"', 'inner')
                     ->join('payement_schedules ps', 'ps.loan_id = l.loan_id', 'inner')
                     ->where('l.loan_status', 'active')
@@ -402,13 +402,13 @@ class Email extends CI_Controller
 
         // Active borrowers
         $counts['active_borrowers'] = $this->db->select('COUNT(DISTINCT l.loan_customer) as count')
-            ->from('loan l')
+            ->from('loan l')->where('l.loan_status !=', 'DELETED')
             ->where('l.loan_status', 'active')
             ->get()->row()->count;
 
         // Arrears customers
         $counts['arrears_customers'] = $this->db->select('COUNT(DISTINCT l.loan_customer) as count')
-            ->from('loan l')
+            ->from('loan l')->where('l.loan_status !=', 'DELETED')
             ->join('payement_schedules ps', 'ps.loan_id = l.loan_id', 'inner')
             ->where('l.loan_status', 'active')
             ->where('ps.status !=', 'paid')

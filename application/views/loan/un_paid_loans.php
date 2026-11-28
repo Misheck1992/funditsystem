@@ -68,10 +68,12 @@ Status: <select name="status" id="" class="select2">
 
                 foreach ($loan_data as $loan)
                 {
+                    $customer_name = 'Customer unavailable';
+                    $preview_url = 'loan/view/';
                     if($loan->customer_type=='group'){
                         $group = $this->Groups_model->get_by_id($loan->loan_customer);
 
-                        $customer_name = $group->group_name.'('.$group->group_code.')';
+                        $customer_name = $group ? $group->group_name.'('.$group->group_code.')' : 'Customer unavailable';
                         $preview_url = "Customer_groups/members/";
                     }elseif($loan->customer_type=='individual'){
                         $indi = $this->Individual_customers_model->get_by_id($loan->loan_customer);
@@ -90,8 +92,8 @@ Status: <select name="status" id="" class="select2">
 
                             $produlp = $this->Loan_products_model->get_by_id($loan->loan_product);
 
-                            echo  $produlp->product_name ?></td>
-                        <td><a href="<?php echo base_url($preview_url).$loan->loan_customer?>""><?php echo $customer_name?></a></td>
+                            echo htmlspecialchars($produlp->product_name ?? 'Product unavailable', ENT_QUOTES, 'UTF-8'); ?></td>
+                        <td><a href="<?php echo base_url($preview_url).$loan->loan_customer?>"><?php echo htmlspecialchars($customer_name, ENT_QUOTES, 'UTF-8'); ?></a></td>
                         <!--			<td><a href="--><?php //echo base_url('individual_customers/view/').$loan->id?><!--"">--><?php //echo $loan->Firstname." ".$loan->Lastname?><!--</a></td>-->
                         <td><?php echo $loan->loan_date ?></td>
                         <td>ZMW <?php echo number_format($loan->loan_principal,2) ?></td>

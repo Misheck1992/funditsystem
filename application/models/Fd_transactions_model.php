@@ -21,6 +21,7 @@ class Fd_transactions_model extends CI_Model
      */
     function get_all()
     {
+        $this->exclude_deleted_deposits();
         $this->db->order_by($this->id, $this->order);
         return $this->db->get($this->table)->result();
     }
@@ -109,6 +110,7 @@ class Fd_transactions_model extends CI_Model
      */
     function get_total_by_type($deposit_id, $type)
     {
+        $this->exclude_deleted_deposits();
         $this->db->select_sum('amount');
         $this->db->where('deposit_id', $deposit_id);
         $this->db->where('transaction_type', $type);
@@ -129,6 +131,7 @@ class Fd_transactions_model extends CI_Model
      */
     function get_total_penalties($deposit_id)
     {
+        $this->exclude_deleted_deposits();
         $this->db->select_sum('penalty_amount');
         $this->db->where('deposit_id', $deposit_id);
         $result = $this->db->get($this->table)->row();
@@ -152,6 +155,7 @@ class Fd_transactions_model extends CI_Model
      */
     function get_recent($limit = 10)
     {
+        $this->db->where('d.status !=', 'DELETED');
         $this->db->select('t.*, d.deposit_number, c.first_name, c.last_name');
         $this->db->from($this->table . ' t');
         $this->db->join('fd_deposits d', 'd.id = t.deposit_id', 'left');
@@ -199,7 +203,8 @@ class Fd_transactions_model extends CI_Model
      */
     function count_all()
     {
-        return $this->db->count_all($this->table);
+        $this->exclude_deleted_deposits();
+        return $this->db->count_all_results($this->table);
     }
 
     /**
@@ -207,6 +212,7 @@ class Fd_transactions_model extends CI_Model
      */
     function get_summary_by_type()
     {
+        $this->exclude_deleted_deposits();
         $this->db->select('transaction_type, COUNT(*) as count, SUM(amount) as total');
         $this->db->group_by('transaction_type');
         return $this->db->get($this->table)->result();
@@ -217,6 +223,7 @@ class Fd_transactions_model extends CI_Model
      */
     function get_todays_transactions()
     {
+        $this->db->where('d.status !=', 'DELETED');
         $this->db->select('t.*, d.deposit_number, c.first_name, c.last_name');
         $this->db->from($this->table . ' t');
         $this->db->join('fd_deposits d', 'd.id = t.deposit_id', 'left');
@@ -224,5 +231,9 @@ class Fd_transactions_model extends CI_Model
         $this->db->where('DATE(t.created_at)', date('Y-m-d'));
         $this->db->order_by('t.created_at', 'DESC');
         return $this->db->get()->result();
+    }
+    private function exclude_deleted_deposits()
+    {
+        $this->db->where('EXISTS (SELECT 1 FROM fd_deposits visible_fd WHERE visible_fd.id = fd_transactions.deposit_id AND visible_fd.status <> \'DELETED\')', null, false);
     }
 }

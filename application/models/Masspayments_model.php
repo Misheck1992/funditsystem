@@ -46,7 +46,7 @@ class Masspayments_model extends CI_Model
 
         $this->db->select("*")
             ->from($this->table)
-            ->join('loan','loan.loan_id = massrepayments.mass_loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = massrepayments.mass_loan_id')
             ->join('loan_products','loan_products.loan_product_id =massrepayments.mass_loan_product');
         //->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -61,7 +61,7 @@ class Masspayments_model extends CI_Model
 
         $this->db->select("*")
             ->from($this->table)
-            ->join('loan','loan.loan_number = massrepayments.loan_number');
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_number = massrepayments.loan_number');
            // ->join('loan_products','loan_products.loan_product_id =massrepayments.mass_loan_product_id');
         //->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -77,7 +77,7 @@ class Masspayments_model extends CI_Model
         $this->db->select("*")
 
             ->from($this->table)
-            ->join('loan','loan.loan_id = massrepayments.mass_loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = massrepayments.mass_loan_id')
             ->join('loan_products','loan_products.loan_product_id =massrepayments.mass_loan_product_id');
 
              $this->db->where('massrepayment_status','processed');
@@ -92,7 +92,7 @@ class Masspayments_model extends CI_Model
         $this->db->select("*")
 
             ->from($this->table)
-            ->join('loan','loan.loan_id = massrepayments.mass_loan_id')
+            ->where('loan.loan_status !=', 'DELETED')->join('loan','loan.loan_id = massrepayments.mass_loan_id')
             ->join('loan_products','loan_products.loan_product_id =massrepayments.mass_loan_product_id');
 
         $this->db->where('massrepayment_status','deposited');

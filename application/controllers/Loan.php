@@ -70,7 +70,7 @@ class Loan extends CI_Controller
             return;
         }
 
-        $loan = $this->db->get_where('loan', array('loan_number' => $txn->account_number))->row();
+        $loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_number' => $txn->account_number))->row();
         $currency_code = '';
         if ($loan) {
             $currency = $this->db->get_where('currencies', array('currency_id' => $loan->currency))->row();
@@ -227,7 +227,7 @@ class Loan extends CI_Controller
             ->get('payement_schedules')->row();
 
         if ($first_unpaid) {
-            $this->db->where('loan_id', $loan_id)->update('loan', [
+            $this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->update('loan', [
                 'next_payment_id' => $first_unpaid->payment_number,
             ]);
         }
@@ -266,9 +266,9 @@ class Loan extends CI_Controller
         $this->db->where('ref', $transaction_id)->delete('transactions');
 
         // Reopen loan if it was closed by this payment
-        $loan = $this->db->get_where('loan', ['loan_id' => $loan_id])->row();
+        $loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', ['loan_id' => $loan_id])->row();
         if ($loan && $loan->loan_status === 'CLOSED') {
-            $this->db->where('loan_id', $loan_id)->update('loan', [
+            $this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->update('loan', [
                 'loan_status' => 'ACTIVE',
                 'paid_off'    => 'No',
             ]);
@@ -3515,32 +3515,7 @@ exit();
     }
     function delete_approve($id)
     {
-        $row = $this->Loan_model->get_by_id($id);
-
-//        $scores = $this->Loan_recommendation_model->get_by_loan($row->loan_id);
-
-        if ($row) {
-            $data = array(
-                'delete_requested'=>"Yes",
-                'loan_status'=>"DELETED",
-                'delete_athourise_by'=> $this->session->userdata("user_id")
-            );
-
-            $this->Loan_model->update($id,$data);
-
-
-
-            $this->toaster->success('Success, your action successful');
-            redirect($_SERVER['HTTP_REFERER']);
-        } else {
-            $this->session->set_flashdata('message', 'Record Not Found');
-            redirect($_SERVER['HTTP_REFERER']);
-        }
-
-
-
-
-
+        redirect('Delete_loans');
     } function delete_reject($id)
     {
         $row = $this->Loan_model->get_by_id($id);
@@ -3676,6 +3651,10 @@ SQL;
         }
 
         $row = $this->Loan_model->get_by_id($id);
+        if (!$row) {
+            show_404();
+            return;
+        }
         $payments = $this->Payement_schedules_model->get_all_by_id($row->loan_id);
         $files = $this->Loan_files_model->get_by_loans($row->loan_id);
         $settlement_summary = $this->_settlement_summary($row, $payments);
@@ -4972,7 +4951,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         $this->db->where('customer_type', $loan->customer_type);
         $this->db->where('loan_id !=', $loan->loan_id);
         $this->db->order_by('loan_date', 'DESC');
-        $previous_loans = $this->db->get('loan')->result();
+        $previous_loans = $this->db->where('loan.loan_status !=', 'DELETED')->get('loan')->result();
 
         // Get approvers
         $approvers = array();
@@ -5102,7 +5081,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         }
 
         // Notify the loan creator of the status change
-        $loan_row = $this->db->get_where('loan', array('loan_id' => $id))->row();
+        $loan_row = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
         if ($loan_row) {
             $cust_name = 'N/A';
             if ($loan_row->customer_type == 'individual') {
@@ -5146,7 +5125,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         }
 
         if ($action === 'REJECT') {
-            $pending_loan = $this->db->get_where('loan', array('loan_id' => $id))->row();
+            $pending_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
             $rejectable_statuses = array('RECOMMENDED', 'APPROVED_FIRST', 'APPROVED_SECOND', 'APPROVED', 'CLIENT_SIGNED');
             if (!$pending_loan || !in_array(strtoupper((string) $pending_loan->loan_status), $rejectable_statuses, TRUE) || trim((string) $comment) === '') {
                 $this->toaster->error('A valid loan awaiting disbursement or approval and a rejection reason are required.');
@@ -5273,7 +5252,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         }
 
         // Send email notifications based on action
-        $loan = $this->db->get_where('loan', array('loan_id' => $id))->row();
+        $loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
         if ($loan) {
             // Get customer name
             $customer_name = 'N/A';
@@ -5331,7 +5310,7 @@ $row = $this->Loan_model->get_by_id_group($id);
             return;
         }
 
-        $loan = $this->db->get_where('loan', array('loan_id' => $id))->row();
+        $loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
 
         if (!$loan) {
             $this->toaster->error('Loan not found');
@@ -5755,7 +5734,7 @@ $row = $this->Loan_model->get_by_id_group($id);
             $this->Loan_model->update($users[$i],array('loan_status'=>'REJECTED','rejection_reasons'=>$reasons,'rejected_by'=>$this->session->userdata('user_id'),$by_date =>date('Y-m-d H:i:s'), 'minutes'=>$this->input->post('minutes')));
 
             // Notify the loan creator of rejection
-            $rej_loan = $this->db->get_where('loan', array('loan_id' => $users[$i]))->row();
+            $rej_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $users[$i]))->row();
             if ($rej_loan) {
                 $cust_name = 'N/A';
                 if ($rej_loan->customer_type == 'individual') {
@@ -5804,7 +5783,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         $this->Loan_model->update($loan_id,array('loan_status'=>'REJECTED','rejection_reasons'=>$reasons,'rejected_by'=>$this->session->userdata('user_id'),$by_date =>date('Y-m-d H:i:s')));
 
         // Notify the loan creator of rejection
-        $rej_loan = $this->db->get_where('loan', array('loan_id' => $loan_id))->row();
+        $rej_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $loan_id))->row();
         if ($rej_loan) {
             $cust_name = 'N/A';
             if ($rej_loan->customer_type == 'individual') {
@@ -5844,7 +5823,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         // Send a single notification for bulk recommendations (to avoid spamming)
         if ($rowCount > 0) {
             // Get the first loan for basic notification info
-            $first_loan = $this->db->get_where('loan', array('loan_id' => $users[0]))->row();
+            $first_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $users[0]))->row();
             if ($first_loan) {
                 $currency_data = $this->db->get_where('currency', array('id' => $first_loan->currency))->row();
                 $currency_code = $currency_data ? $currency_data->code : 'ZMW';
@@ -5863,7 +5842,7 @@ $row = $this->Loan_model->get_by_id_group($id);
             // Notify each loan's creator individually
             $notified_creators = array();
             for ($j = 0; $j < $rowCount; $j++) {
-                $bulk_loan = $this->db->get_where('loan', array('loan_id' => $users[$j]))->row();
+                $bulk_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $users[$j]))->row();
                 if ($bulk_loan && !in_array($bulk_loan->loan_added_by, $notified_creators)) {
                     $cust_name = 'N/A';
                     if ($bulk_loan->customer_type == 'individual') {
@@ -5900,7 +5879,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         $this->Loan_model->update($loan_id,array('loan_status'=>'RECOMMENDED','recommend_reasons'=>$reasons,'loan_recommended_by'=>$this->session->userdata('user_id'),$by_date =>date('Y-m-d H:i:s'), 'minutes'=>$this->input->post('minutes'), 'sent_back'=>0, 'sent_back_comment'=>null));
 
         // Send email notification to users who can approve loans
-        $loan = $this->db->get_where('loan', array('loan_id' => $loan_id))->row();
+        $loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $loan_id))->row();
         if ($loan) {
             // Get customer name
             $customer_name = 'N/A';
@@ -5952,7 +5931,7 @@ $row = $this->Loan_model->get_by_id_group($id);
             $this->Loan_model->update($users[$i],array('loan_status'=>'REJECTED','rejection_reasons'=>$reasons,'rejected_by'=>$this->session->userdata('user_id'),$by_date =>date('Y-m-d H:i:s')));
 
             // Notify the loan creator of rejection
-            $rej_loan = $this->db->get_where('loan', array('loan_id' => $users[$i]))->row();
+            $rej_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $users[$i]))->row();
             if ($rej_loan) {
                 $cust_name = 'N/A';
                 if ($rej_loan->customer_type == 'individual') {
@@ -6013,7 +5992,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         }
 
         // Notify the loan creator of the status change
-        $write_loan = $this->db->get_where('loan', array('loan_id' => $id))->row();
+        $write_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
         if ($write_loan) {
             $cust_name = 'N/A';
             if ($write_loan->customer_type == 'individual') {
@@ -6052,7 +6031,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         $this->Loan_model->update($id,array('loan_status'=>'RECOMMENDED', 'loan_recommended_by'=>$this->session->userdata('user_id'),'loan_recommended_date' =>date('Y-m-d H:i:s'), 'sent_back'=>0, 'sent_back_comment'=>null));
 
         // Send email notification to users who can approve loans
-        $loan = $this->db->get_where('loan', array('loan_id' => $id))->row();
+        $loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
         if ($loan) {
             // Get customer name
             $customer_name = 'N/A';
@@ -7091,30 +7070,12 @@ $row = $this->Loan_model->get_by_id_group($id);
 
     public function delete($id)
     {
-        $row = $this->Loan_model->get_by_id($id);
-
-        if ($row) {
-            $this->Loan_model->delete($id);
-            $this->toaster->success('Success, your action successful');
-            redirect($_SERVER['HTTP_REFERER']);
-        } else {
-            $this->session->set_flashdata('message', 'Record Not Found');
-            redirect($_SERVER['HTTP_REFERER']);
-        }
+        redirect('Delete_loans');
     }
 
     public function delete_data($id)
     {
-        $row = $this->Loan_model->get_by_id($id);
-
-        if ($row) {
-            $this->Loan_model->delete_data($id);
-            $this->toaster->success('Success, your action successful');
-            redirect($_SERVER['HTTP_REFERER']);
-        } else {
-            $this->session->set_flashdata('message', 'Record Not Found');
-            redirect($_SERVER['HTTP_REFERER']);
-        }
+        redirect('Delete_loans');
     }
     function loan_report(){
         // Load all loans by default (Active and Closed)
@@ -8046,7 +8007,7 @@ public function get_loan_product_details() {
 					]);
 				if ($fully_settled) {
 					$this->db->where('loan_id', $loan_id)
-						->update('loan', ['next_payment_id' => intval($s->payment_number) + 1]);
+						->where('loan.loan_status !=', 'DELETED')->update('loan', ['next_payment_id' => intval($s->payment_number) + 1]);
 				}
 				$allocations[$s->payment_number] = $period_due;
 				$remaining   -= $period_due;
@@ -8084,7 +8045,7 @@ public function get_loan_product_details() {
 		}
 
 		if ($is_full_payoff) {
-			$this->db->where('loan_id', $loan_id)->update('loan', [
+			$this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->update('loan', [
 				'loan_status'     => 'CLOSED',
 				'paid_off'        => 'Yes',
 				'next_payment_id' => $last_pay_num + 1,

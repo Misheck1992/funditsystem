@@ -21,6 +21,7 @@ class Fd_deposits_model extends CI_Model
      */
     function get_all()
     {
+        $this->db->where('status !=', 'DELETED');
         $this->db->order_by($this->id, $this->order);
         return $this->db->get($this->table)->result();
     }
@@ -30,6 +31,7 @@ class Fd_deposits_model extends CI_Model
      */
     function get_by_id($id)
     {
+        $this->db->where('status !=', 'DELETED');
         $this->db->where($this->id, $id);
         return $this->db->get($this->table)->row();
     }
@@ -39,6 +41,7 @@ class Fd_deposits_model extends CI_Model
      */
     function get_by_number($deposit_number)
     {
+        $this->db->where('status !=', 'DELETED');
         $this->db->where('deposit_number', $deposit_number);
         return $this->db->get($this->table)->row();
     }
@@ -48,6 +51,7 @@ class Fd_deposits_model extends CI_Model
      */
     function total_rows($q = NULL, $status = NULL)
     {
+        $this->db->where('d.status !=', 'DELETED');
         if ($q) {
             $this->db->group_start();
             $this->db->like('d.deposit_number', $q);
@@ -69,6 +73,7 @@ class Fd_deposits_model extends CI_Model
      */
     function get_limit_data($limit, $start = 0, $q = NULL, $status = NULL)
     {
+        $this->db->where('d.status !=', 'DELETED');
         $this->db->select('d.*, c.customer_number, c.first_name, c.last_name, c.phone_number');
         if ($q) {
             $this->db->group_start();
@@ -110,6 +115,7 @@ class Fd_deposits_model extends CI_Model
      */
     function update($id, $data)
     {
+        $this->db->where('status !=', 'DELETED');
         $this->db->where($this->id, $id);
         return $this->db->update($this->table, $data);
     }
@@ -120,7 +126,8 @@ class Fd_deposits_model extends CI_Model
     function delete($id)
     {
         $this->db->where($this->id, $id);
-        return $this->db->delete($this->table);
+        $this->db->where('status !=', 'DELETED');
+        return $this->db->update($this->table, array('status'=>'DELETED')) && $this->db->affected_rows() === 1;
     }
 
     /**
@@ -139,6 +146,7 @@ class Fd_deposits_model extends CI_Model
      */
     function get_by_customer($customer_id)
     {
+        $this->db->where('status !=', 'DELETED');
         $this->db->where('customer_id', $customer_id);
         $this->db->order_by($this->id, $this->order);
         return $this->db->get($this->table)->result();
@@ -204,6 +212,7 @@ class Fd_deposits_model extends CI_Model
      */
     function get_deposit_with_customer($id)
     {
+        $this->db->where('d.status !=', 'DELETED');
         $this->db->select('d.*, c.customer_number, c.first_name, c.last_name, c.phone_number, c.email, c.gender, c.province, c.address, c.id_type, c.id_number');
         $this->db->from($this->table . ' d');
         $this->db->join('fd_customers c', 'c.id = d.customer_id', 'left');
@@ -248,6 +257,7 @@ class Fd_deposits_model extends CI_Model
      */
     function count_by_status($status)
     {
+        $this->db->where('status !=', 'DELETED');
         $this->db->where('status', $status);
         return $this->db->count_all_results($this->table);
     }
@@ -257,7 +267,8 @@ class Fd_deposits_model extends CI_Model
      */
     function count_all()
     {
-        return $this->db->count_all($this->table);
+        $this->db->where('status !=', 'DELETED');
+        return $this->db->count_all_results($this->table);
     }
 
     /**

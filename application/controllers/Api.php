@@ -1701,7 +1701,7 @@ class Api extends CI_Controller
         }
 
         // Loan summary
-        $loans_raw = $this->db->where('loan_customer', $customer->id)->get('loan')->result();
+        $loans_raw = $this->db->where('loan_customer', $customer->id)->where('loan.loan_status !=', 'DELETED')->get('loan')->result();
         $loan_summary = array(
             'total_loans' => count($loans_raw),
             'active_loans' => 0,
@@ -1783,7 +1783,7 @@ class Api extends CI_Controller
 
         // Build query
         $this->db->select('loan.*, loan_products.product_name, loan_products.abbreviation, loan_products.frequency, loan_products.calculation_type');
-        $this->db->from('loan');
+        $this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
         $this->db->join('loan_products', 'loan_products.loan_product_id = loan.loan_product', 'left');
 
         if (!empty($loan_id)) {
@@ -3579,10 +3579,10 @@ class Api extends CI_Controller
         $loan_id = $result['loan_id'];
 
         // Set loan status to 'CREATED'
-        $this->db->where('loan_id', $loan_id)->update('loan', array('loan_status' => 'CREATED'));
+        $this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->update('loan', array('loan_status' => 'CREATED'));
 
         // Fetch the created loan directly (get_by_id joins employees which fails for added_by=0)
-        $loan = $this->db->where('loan_id', $loan_id)->get('loan')->row();
+        $loan = $this->db->where('loan_id', $loan_id)->where('loan.loan_status !=', 'DELETED')->get('loan')->row();
 
         // Log activity
         $this->db->insert('activity_logger', array(
@@ -3785,7 +3785,7 @@ class Api extends CI_Controller
 
         // Fetch loans for all linked corporates (customer_type = institution)
         $this->db->select('loan.*, loan_products.product_name, loan_products.abbreviation, loan_products.frequency, loan_products.calculation_type');
-        $this->db->from('loan');
+        $this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
         $this->db->join('loan_products', 'loan_products.loan_product_id = loan.loan_product', 'left');
         $this->db->where_in('loan.loan_customer', $corporate_ids);
         $this->db->where('loan.customer_type', 'institution');

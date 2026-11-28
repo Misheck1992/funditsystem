@@ -15,7 +15,7 @@ $db = DB(array('hostname'=>'127.0.0.1','username'=>'root','password'=>'','databa
     'dbdriver'=>'mysqli','db_debug'=>true,'char_set'=>'utf8mb4','dbcollat'=>'utf8mb4_unicode_ci','query_builder'=>true));
 $test_ci = (object) array('db'=>$db);
 require APPPATH . 'models/Fd_deposits_model.php';
-$db->query('CREATE TEMPORARY TABLE fd_deposits (id INT AUTO_INCREMENT PRIMARY KEY, deposit_number VARCHAR(20) NOT NULL UNIQUE)');
+$db->query("CREATE TEMPORARY TABLE fd_deposits (id INT AUTO_INCREMENT PRIMARY KEY, deposit_number VARCHAR(20) NOT NULL UNIQUE, status VARCHAR(20) DEFAULT 'ACTIVE')");
 $model = new Fd_deposits_model();
 check_sales($model->generate_deposit_number()==='FDD00001', 'Empty table starts at FDD00001');
 $first=$model->insert(array('deposit_number'=>'USER-SUPPLIED'));

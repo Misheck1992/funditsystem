@@ -118,7 +118,7 @@ class Collateral_model extends CI_Model {
     public function get_collateral_loans($collateral_id) {
         $this->db->select('loan_collateral_links.*, loan.loan_number, loan.loan_principal, loan.loan_status');
         $this->db->from('loan_collateral_links');
-        $this->db->join('loan', 'loan.loan_id = loan_collateral_links.loan_id', 'left');
+        $this->db->where('loan.loan_status !=', 'DELETED')->join('loan', 'loan.loan_id = loan_collateral_links.loan_id', 'left');
         $this->db->where('loan_collateral_links.collateral_id', $collateral_id);
         return $this->db->get()->result();
     }

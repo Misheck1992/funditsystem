@@ -70,7 +70,7 @@ class Rescheduled_payments_model extends CI_Model
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id_rescheduled'=>$pay_number+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id_rescheduled'=>$pay_number+1));
             $count_schedules = $this->count_payments($loan_number);
             if(intval($count_schedules) == intval($pay_number)){
                 $this->db->where('loan_id', $loan_number)->
@@ -143,7 +143,7 @@ class Rescheduled_payments_model extends CI_Model
             $this->db->where('loan_id', $loan_number);
             $this->db->where('payment_number', $pay_number);
             $this->db->update($this->table,$data);
-            $this->db->where('loan_id',$loan_number)->update('loan',array('next_payment_id_rescheduled'=>$pay_number+1));
+            $this->db->where('loan_id',$loan_number)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id_rescheduled'=>$pay_number+1));
             $count_schedules = $this->count_payments($loan_number);
             if(intval($count_schedules) == intval($pay_number)){
                 $this->db->where('loan_id', $loan_number)->

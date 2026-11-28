@@ -1382,7 +1382,7 @@ class Loan_model extends CI_Model
 
                 );
                 $this->db->insert('transactions', $transaction);
-                $this->db->where('loan_id', $id)->update('loan', array('next_payment_id' => $partialn));
+                $this->db->where('loan_id', $id)->where('loan.loan_status !=', 'DELETED')->update('loan', array('next_payment_id' => $partialn));
 
 
                 $do_transactions = $this->Account_model->transfer_funds($loannumber, $recipient, $modulus, $tid, $fdate);
@@ -1431,7 +1431,7 @@ class Loan_model extends CI_Model
                     $this->db->where('loan_number', $loannumber)->update('massrepayments', array('massrepayment_status' => 'payment_made'));
 
                 }
-                $this->db->where('loan_id', $id)->update('loan', array('next_payment_id' => $nextpayment));
+                $this->db->where('loan_id', $id)->where('loan.loan_status !=', 'DELETED')->update('loan', array('next_payment_id' => $nextpayment));
 
                 $count_schedules = $this->count_payments($id);
                 if (intval($count_schedules) == $contpayment) {
@@ -1794,7 +1794,7 @@ $frequency = $days;
 
 $contpayment=$i+1;
 		}
-		$this->db->where('loan_id',$id)->update('loan',array('next_payment_id'=>$contpayment));
+		$this->db->where('loan_id',$id)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$contpayment));
 		//$count_schedules = $this->count_payments($loan_number);
 		 $count_schedules = $this->count_payments($id);
         if(intval($count_schedules) == $lmonths){
@@ -1826,7 +1826,7 @@ $contpayment=$i+1;
 
 			);
 			$this->db->insert('transactions',$transaction);
-            	$this->db->where('loan_id',$id)->update('loan',array('next_payment_id'=>$contpayment));
+                $this->db->where('loan_id',$id)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$contpayment));
             	
             
         }
@@ -1850,7 +1850,7 @@ $contpayment=$i+1;
 
 			);
 			$this->db->insert('transactions',$transaction);
-            	$this->db->where('loan_id',$id)->update('loan',array('next_payment_id'=>$contpayment));
+                $this->db->where('loan_id',$id)->where('loan.loan_status !=', 'DELETED')->update('loan',array('next_payment_id'=>$contpayment));
             $count_schedules=	$this->count_payments($id);
             	if(intval($count_schedules) == $contpayment){
             $this->db->where('loan_id', $id)->
@@ -1892,14 +1892,14 @@ $contpayment=$i+1;
     // {
 
     //     $this->db->select("*")
-    //         ->from($this->table)
+    //         ->from($this->table)->where('loan.loan_status !=', 'DELETED')
     //         ->join('loan_products','loan_products.loan_product_id =loan.loan_product')
     //         ->join('payement_schedules','payement_schedules.loan_id = loan.loan_id');
     //         return $this->db->get()->result();
     // }
 
     function add_repayments($id,$grace_period,$days){
-$loan = $this->db->where('loan_id',$id)->get($this->table)->row();
+$loan = $this->db->where('loan_id',$id)->where('loan.loan_status !=', 'DELETED')->get($this->table)->row();
 //	    equal installments
 $to_pay_installments = $loan->loan_period - $grace_period;
 $equal_installments = $loan->loan_amount_total/$to_pay_installments;
@@ -1940,7 +1940,7 @@ $this->db->insert('rescheduled_payments',$data);
 
 }
 function add_repayments_edit($id,$grace_period,$days){
-$loan = $this->db->where('loan_id',$id)->get($this->table)->row();
+$loan = $this->db->where('loan_id',$id)->where('loan.loan_status !=', 'DELETED')->get($this->table)->row();
 //	    equal installments
 $to_pay_installments = $loan->loan_period - $grace_period;
 $equal_installments = $loan->loan_amount_total/$to_pay_installments;
@@ -1983,7 +1983,7 @@ $this->db->insert('rescheduled_payments',$data);
     function restructure($loan_id, $new_date)
     {
         $id = $loan_id;
-        $loan = $this->db->select("*")->from($this->table)->where('loan_id', $loan_id)->get()->row();
+        $loan = $this->db->select("*")->from($this->table)->where('loan.loan_status !=', 'DELETED')->where('loan_id', $loan_id)->get()->row();
         
         if (!$loan) {
             return false;
@@ -2332,7 +2332,7 @@ $this->db->insert('rescheduled_payments',$data);
 		$this->Sales_agent_customers_model->restrict_loans('loan');
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 		if($status !=""){
@@ -2347,7 +2347,7 @@ $this->db->insert('rescheduled_payments',$data);
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //
 
@@ -2359,7 +2359,7 @@ $this->db->insert('rescheduled_payments',$data);
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -2374,7 +2374,7 @@ $this->db->insert('rescheduled_payments',$data);
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -2386,24 +2386,13 @@ $this->db->insert('rescheduled_payments',$data);
 	}
     function get_all_deleted()
 	{
-
-		$this->db->select("*")
-			->from($this->table)
-			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
-//			->join('individual_customers','individual_customers.id = loan.loan_customer');
-
-			$this->db->where('delete_requested ',"Yes");
-			$this->db->where('delete_approve_by !=',null);
-			$this->db->where('delete_athourise_by !=',null);
-			$this->db->where('loan_status',"DELETED");
-		$this->db->order_by('loan.loan_id', 'DESC');
-		return $this->db->get()->result();
-	}
+        return array();
+    }
 
 	function get_all_initiate()
 	{
 		/*$this->db->select('*');
-			$this->db->from($this->table);
+			$this->db->from($this->table)->where('loan.loan_status !=', 'DELETED');
 			$this->db->join('loan_products', 'loan_products.loan_product_id = loan.loan_product')
 			//$this->db->join('individual_customers', 'individual_customers.id = loan.loan_customer');
 			->join('close_loan', 'close_loan.loan_id = loan.loan_id', 'left');
@@ -2416,7 +2405,7 @@ $this->db->insert('rescheduled_payments',$data);
 			$result = $this->db->get()->result();
 			return $result;*/
 			$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('payement_schedules','payement_schedules.loan_id  =loan.loan_id');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
@@ -2434,7 +2423,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('edit_loan','edit_loan.loan_id  =loan.loan_id');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
@@ -2450,7 +2439,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('close_loan','close_loan.loan_id  =loan.loan_id');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
@@ -2467,7 +2456,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('close_loan','close_loan.loan_id  =loan.loan_id');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
@@ -2485,7 +2474,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 			->join('edit_loan','edit_loan.loan_id  =loan.loan_id');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
@@ -2499,7 +2488,7 @@ function get_all_recomended_edit_loan()
 	}
 	function  get_all2(){
 		$this->db->select("*")
-			->from($this->table);
+			->from($this->table)->where('loan.loan_status !=', 'DELETED');
 		$this->db->where('loan_status',"CLOSED");
 		$this->db->order_by('loan.loan_id', 'DESC');
 		return $this->db->get()->result();
@@ -2508,7 +2497,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 		if($status !=""){
@@ -2523,7 +2512,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -2536,7 +2525,7 @@ function get_all_recomended_edit_loan()
 	function track_individual($user)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 		if($user !=""){
@@ -2548,7 +2537,7 @@ function get_all_recomended_edit_loan()
 	function loan_user($id)
 	{
 		$this->db->select("*")
-			->from($this->table);
+			->from($this->table)->where('loan.loan_status !=', 'DELETED');
 
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -2558,7 +2547,7 @@ function get_all_recomended_edit_loan()
 	}
 	public function sum_loans($from ,$to){
 		$this->db->select('SUM(loan_principal) as total');
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 //	$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 		// $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 		$this->db->where('disbursed','Yes');
@@ -2572,7 +2561,7 @@ function get_all_recomended_edit_loan()
 	public  function update_defaulters(){
 		$get_days = check_exist_in_table('settings','settings_id ',1);
 		$this->db->select("*")
-			->from($this->table);
+			->from($this->table)->where('loan.loan_status !=', 'DELETED');
 		$r = $this->db->get()->result();
 		foreach ($r as $m){
 			$this->db->select_max('payment_schedule')
@@ -2586,7 +2575,7 @@ function get_all_recomended_edit_loan()
 //				echo $result->payment_schedule.' '.$date;
 
 				$this->db->where('loan_id',$m->loan_id)
-					->update('loan',array('loan_status'=>'DEFAULTED'));
+					->where('loan.loan_status !=', 'DELETED')->update('loan',array('loan_status'=>'DEFAULTED'));
 			}
 		}
 
@@ -2594,7 +2583,7 @@ function get_all_recomended_edit_loan()
 	}
 	public function count_disbursed_loans($from,$to){
 		$this->db->select('*');
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 		$this->db->where('disbursed','Yes');
 		if($from !="" && $to !=""){
 			$this->db->where('loan_added_date BETWEEN "'. date('Y-m-d', strtotime($from)). '" and "'. date('Y-m-d', strtotime($to)).'"');
@@ -2604,7 +2593,7 @@ function get_all_recomended_edit_loan()
 	}
 	public function sum_total($from,$to){
 		$this->db->select('*,loan.loan_principal as lm');
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 		$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 		// $this->db->join('lend_payments','lend_payments.borrower_loan_id=lend_borrower_loans.id');
 		$this->db->where('disbursed','Yes');
@@ -2619,7 +2608,7 @@ function get_all_recomended_edit_loan()
         $this->db->select('
     SUM(ps.amount) AS portfolio_outstanding');
 
-        $this->db->from('loan l');
+        $this->db->from('loan l')->where('l.loan_status !=', 'DELETED');
         $this->db->join('payement_schedules ps', 'l.loan_id = ps.loan_id');
 
         $this->db->where('ps.status', 'NOT PAID');
@@ -2636,12 +2625,12 @@ function get_all_recomended_edit_loan()
 	public function sum_total2($q){
 		if(!empty($q)){
 			$this->db->select('*,loan.loan_principal as lm');
-			$this->db->from('loan');
+			$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 			$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 			$this->db->where('loan_status','ACTIVE');
 		}else{
 			$this->db->select('*,loan.loan_principal as lm');
-			$this->db->from('loan');
+			$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 			$this->db->join('payement_schedules','payement_schedules.loan_id=loan.loan_id');
 			$this->db->where('loan_status','ACTIVE');
 
@@ -2658,7 +2647,7 @@ function get_all_recomended_edit_loan()
             $q = "WHERE AA.loan_added_by = $user";
         }
 		
-        $query = $this->db->query("SELECT COUNT(*) as total_records FROM loan AS AA $q");
+        $query = $this->db->query("SELECT COUNT(*) as total_records FROM loan AS AA WHERE AA.loan_status <> 'DELETED'");
         return $query->row()->total_records;
     }
 
@@ -2684,7 +2673,7 @@ function get_all_recomended_edit_loan()
     SUM(ps.interest) AS total_interest_not_paid, 
     MAX(ps.payment_schedule) AS max_date');
 
-        $this->db->from('loan l');
+        $this->db->from('loan l')->where('l.loan_status !=', 'DELETED');
         $this->db->join('payement_schedules ps', 'l.loan_id = ps.loan_id');
         $this->db->join('employees e', 'l.loan_added_by = e.id');
         $this->db->join('loan_products lp', 'l.loan_product = lp.loan_product_id');
@@ -2723,7 +2712,7 @@ function get_all_recomended_edit_loan()
 
         $this->db->distinct();
         $this->db->select('loan.loan_id');
-        $this->db->from('loan');
+        $this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
         $this->db->join('payement_schedules', 'loan.loan_id = payement_schedules.loan_id');
         $this->db->where('payement_schedules.status', 'NOT PAID');
 
@@ -2737,7 +2726,7 @@ function get_all_recomended_edit_loan()
 		$this->Sales_agent_customers_model->restrict_loans('loan');
 
 		$this->db->select("*,employees.Firstname as efname, employees.Lastname as elname")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 //			->join('individual_customers','individual_customers.id = loan.loan_customer')
 			->join('employees','employees.id = loan.loan_added_by');
@@ -2761,7 +2750,7 @@ function get_all_recomended_edit_loan()
 	function get_disbursed_filter($user, $product, $from, $to)
 	{
 		$this->db->select("loan.*, loan_products.product_name, employees.Firstname as efname, employees.Lastname as elname, COALESCE(branch_by_id.BranchName, branch_by_code.BranchName, branch_by_branch_code.BranchName, 'Not assigned') AS branch_name", false)
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products', 'loan_products.loan_product_id = loan.loan_product', 'left')
 			->join('employees', 'employees.id = loan.loan_added_by', 'left')
 			->join('individual_customers report_individual', "loan.customer_type = 'individual' AND report_individual.id = loan.loan_customer", 'left', false)
@@ -2792,7 +2781,7 @@ function get_all_recomended_edit_loan()
 	function get_loans_for_report()
 	{
 		$this->db->select("loan.*, loan_products.product_name, employees.Firstname as efname, employees.Lastname as elname")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products', 'loan_products.loan_product_id = loan.loan_product', 'left')
 			->join('employees', 'employees.id = loan.loan_added_by', 'left');
 
@@ -2808,7 +2797,7 @@ function get_all_recomended_edit_loan()
 	{
 
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 		->join('payement_schedules','payement_schedules.loan_id = loan.loan_id');
 		
@@ -2824,7 +2813,7 @@ function get_all_recomended_edit_loan()
 	function  report_lctr($from,$to){
 
     	$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			
 		->where('disbursed','yes');
     	
@@ -2845,7 +2834,7 @@ function get_all_recomended_edit_loan()
 		$this->db->select("individual_customers.*, proofofidentity.*, loan.*, loan_products.product_name, COALESCE(branch_by_id.BranchName, branch_by_code.BranchName, branch_by_branch_code.BranchName, 'Not assigned') AS branch_name", false)
 			->from('individual_customers')
 			->join('proofofidentity','proofofidentity.ClientID=individual_customers.ClientID')
-			->join('loan', "loan.loan_customer = individual_customers.id AND loan.customer_type = 'individual'", 'inner', false)
+			->where('loan.loan_status !=', 'DELETED')->join('loan', "loan.loan_customer = individual_customers.id AND loan.customer_type = 'individual'", 'inner', false)
 			->join('loan_products', 'loan_products.loan_product_id = loan.loan_product', 'left')
 			->join('branches branch_by_id', 'branch_by_id.id = individual_customers.Branch', 'left')
 			->join('branches branch_by_code', 'branch_by_code.Code = individual_customers.Branch', 'left')
@@ -2889,10 +2878,10 @@ individual_customers.ClientID AS ind_client_id, loan_products.product_name AS fa
 COALESCE(branch_by_id.BranchName, branch_by_code.BranchName, branch_by_branch_code.BranchName, 'Not assigned') AS branch_name,
 districts.district_name AS home_district, currencies.currency_code, currencies.currency_name,
 crb_group.group_name, crb_group.group_code, crb_group.group_contact, crb_group.group_email, crb_group.group_address,
-(SELECT previous_loan.loan_number FROM loan previous_loan WHERE previous_loan.loan_customer=loan.loan_customer AND previous_loan.customer_type=loan.customer_type AND previous_loan.loan_id < loan.loan_id ORDER BY previous_loan.loan_id DESC LIMIT 1) AS old_loan_reference,
+(SELECT previous_loan.loan_number FROM loan previous_loan WHERE previous_loan.loan_status <> 'DELETED' AND previous_loan.loan_customer=loan.loan_customer AND previous_loan.customer_type=loan.customer_type AND previous_loan.loan_id < loan.loan_id ORDER BY previous_loan.loan_id DESC LIMIT 1) AS old_loan_reference,
 (SELECT GROUP_CONCAT(DISTINCT c.collateral_status SEPARATOR ', ') FROM loan_collateral_links lcl INNER JOIN collaterals c ON c.id=lcl.collateral_id WHERE lcl.loan_id=loan.loan_id) AS collateral_status
 SQL;
-		$this->db->select($select, false)->from('loan')
+		$this->db->select($select, false)->from('loan')->where('loan.loan_status !=', 'DELETED')
 			->join('individual_customers', "loan.loan_customer=individual_customers.id AND loan.customer_type='individual'", 'left', false)
 			->join('corporate_customers', "loan.loan_customer=corporate_customers.id AND loan.customer_type IN ('institution','corporate')", 'left', false)
 			->join('`groups` crb_group', "loan.loan_customer=crb_group.group_id AND loan.customer_type='group'", 'left', false)
@@ -2934,7 +2923,7 @@ SQL;
 	{
 		$this->db->order_by($this->id, $this->order);
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product');
 		//->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -2951,7 +2940,7 @@ SQL;
     {
         $this->db->order_by($this->id, $this->order);
         $this->db->select("*")
-            ->from($this->table);
+            ->from($this->table)->where('loan.loan_status !=', 'DELETED');
           //  ->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 		 //->join('individual_customers','individual_customers.id = loan.loan_customer');
 
@@ -2967,7 +2956,7 @@ SQL;
 	function get_by_id($id)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 			->join('employees','employees.id = loan.loan_added_by', 'left');
@@ -2979,7 +2968,7 @@ SQL;
 	function get_by_id_recommend($id)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 //			->join('individual_customers','individual_customers.id = loan.loan_customer');
 			->join('edit_loan','edit_loan.loan_id  =loan.loan_id');
@@ -2997,7 +2986,7 @@ SQL;
 	function get_by_id_report($id)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 	->join('individual_customers','individual_customers.id = loan.loan_customer');
 	
@@ -3008,7 +2997,7 @@ SQL;
 	function get_by_id_group($id)
 	{
 		$this->db->select("*")
-			->from($this->table)
+			->from($this->table)->where('loan.loan_status !=', 'DELETED')
 			->join('loan_products','loan_products.loan_product_id =loan.loan_product')
 	->join('corporate_customers','corporate_customers.id = loan.loan_customer');
 	
@@ -3017,6 +3006,7 @@ SQL;
 	}
 	// get total rows
 	function total_rows($q = NULL) {
+        $this->db->group_start();
 		$this->db->like('loan_id', $q);
 		$this->db->or_like('loan_number', $q);
 		$this->db->or_like('loan_product', $q);
@@ -3032,12 +3022,14 @@ SQL;
 		$this->db->or_like('loan_approved_by', $q);
 		$this->db->or_like('loan_status', $q);
 		$this->db->or_like('loan_added_date', $q);
-		$this->db->from($this->table);
+        $this->db->group_end();
+		$this->db->from($this->table)->where('loan.loan_status !=', 'DELETED');
 		return $this->db->count_all_results();
 	}
 
 	// get data with limit and search
 	function get_limit_data($limit, $start = 0, $q = NULL) {
+        $this->db->group_start();
 		$this->db->order_by($this->id, $this->order);
 		$this->db->like('loan_id', $q);
 		$this->db->or_like('loan_number', $q);
@@ -3054,8 +3046,9 @@ SQL;
 		$this->db->or_like('loan_approved_by', $q);
 		$this->db->or_like('loan_status', $q);
 		$this->db->or_like('loan_added_date', $q);
+        $this->db->group_end();
 		$this->db->limit($limit, $start);
-		return $this->db->get($this->table)->result();
+		return $this->db->where('loan.loan_status !=', 'DELETED')->get($this->table)->result();
 	}
 
 	// insert data
@@ -3067,11 +3060,13 @@ SQL;
 	// update data
 	function update($id, $data)
 	{
+		$this->db->where('loan_status !=','DELETED');
 		$this->db->where($this->id, $id);
 		$this->db->update($this->table, $data);
 	}
 	function update1($id, $data)
 	{
+		$this->db->where('loan_status !=','DELETED');
 		$this->db->where('loan_customer', $id);
 		$this->db->update($this->table, $data);
 	}
@@ -3079,16 +3074,16 @@ SQL;
 	// delete data
 	function delete($id)
 	{
-		$this->db->where($this->id, $id);
-		$this->db->delete($this->table);
-	}
+        // Use the guarded, audited Loan_deletion_model flow.
+        return false;
+    }
 
 	// delete data
 	function delete_data($id)
 	{
-		$this->db->where($this->id, $id);
-		$this->db->delete($this->table_d);
-	}
+        // Use the guarded, audited Loan_deletion_model flow.
+        return false;
+    }
 
 
 	/**
@@ -3384,7 +3379,7 @@ SQL;
 			(SELECT MAX(ps.payment_schedule) FROM payement_schedules ps WHERE ps.loan_id = loan.loan_id) as last_payment_date
 		");
 
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 		$this->db->join('individual_customers', 'individual_customers.id = loan.loan_customer AND loan.customer_type = "individual"', 'left');
 		$this->db->join('corporate_customers', 'corporate_customers.id = loan.loan_customer AND loan.customer_type = "institution"', 'left');
 		$this->db->join('currencies', 'currencies.currency_id = loan.currency', 'left');
@@ -3472,7 +3467,7 @@ SQL;
 			(SELECT MAX(ps.payment_schedule) FROM payement_schedules ps WHERE ps.loan_id = loan.loan_id) as maturity_date
 		");
 
-		$this->db->from('loan');
+		$this->db->from('loan')->where('loan.loan_status !=', 'DELETED');
 		$this->db->join('individual_customers', 'individual_customers.id = loan.loan_customer AND loan.customer_type = "individual"', 'left');
 		$this->db->join('corporate_customers', 'corporate_customers.id = loan.loan_customer AND loan.customer_type IN ("institution", "corporate")', 'left');
 		$this->db->join('groups', 'groups.group_id = loan.loan_customer AND loan.customer_type = \'group\'', 'left');

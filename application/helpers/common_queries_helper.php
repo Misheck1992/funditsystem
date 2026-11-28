@@ -40,7 +40,7 @@ function get_all($id){
 	$ci->load->database();
 //	$ci->load->model('Dbc_users_model');
 
-	$sql="SELECT * FROM $id ";
+	$sql="SELECT * FROM $id " . (strcasecmp($id,'loan')===0 ? " WHERE loan_status <> 'DELETED'" : '');
 	return $query = $ci->db->query($sql)->result();
 
 
@@ -51,7 +51,7 @@ function get_all($id){
 	$ci->load->database();
 //	$ci->load->model('Dbc_users_model');
 
-	$sql="SELECT * FROM $id ORDER BY $order_field DESC";
+	$sql="SELECT * FROM $id " . (strcasecmp($id,'loan')===0 ? " WHERE loan_status <> 'DELETED'" : '') . " ORDER BY $order_field DESC";
 	return $query = $ci->db->query($sql)->result();
 
 
@@ -77,7 +77,7 @@ function get_all_where($table, $where, $order_by = null, $order_direction = 'ASC
     $ci =& get_instance();
     $ci->load->database();
 
-    $sql = "SELECT * FROM $table WHERE $where";
+    $sql = "SELECT * FROM $table WHERE ($where)" . (strcasecmp($table,'loan')===0 ? " AND loan_status <> 'DELETED'" : '');
 
     // If order by parameters are provided, add them to the SQL query
     if ($order_by !== null) {
@@ -124,7 +124,7 @@ function  get_user_loan_individual($id){
     $sql="SELECT *
 FROM loan
 WHERE loan_customer = '$id'
-AND customer_type = 'individual' ";
+AND customer_type = 'individual' AND loan_status <> 'DELETED' ";
     return $query = $ci->db->query($sql)->result();
 
 
@@ -163,7 +163,7 @@ function get_all_data_imported_payments_cofi()
     $ci->load->database();
 //	$ci->load->model('Dbc_users_model');
 
-    $sql="SELECT * FROM `massrepayments` JOIN loan ON loan.loan_number = massrepayments.loan_number  WHERE `massrepayment_status`='imported'  ";
+    $sql="SELECT * FROM `massrepayments` JOIN loan ON loan.loan_number = massrepayments.loan_number  WHERE `massrepayment_status`='imported' AND loan.loan_status <> 'DELETED' ";
     return $query = $ci->db->query($sql)->result();
 }
 
@@ -547,7 +547,7 @@ function get_by_id($table,$key,$value){
 	$ci->load->database();
 //	$ci->load->model('Dbc_users_model');
 
-	$sql="SELECT * FROM $table  WHERE $key = '$value'";
+	$sql="SELECT * FROM $table  WHERE $key = '$value'" . (strcasecmp($table,'loan')===0 ? " AND loan_status <> 'DELETED'" : '');
 	return $query = $ci->db->query($sql)->row();
 
 
@@ -615,7 +615,7 @@ function get_all_by_id($table,$key,$value){
 	$ci->load->database();
 //	$ci->load->model('Dbc_users_model');
 
-	$sql="SELECT * FROM $table  WHERE $key = '$value'";
+	$sql="SELECT * FROM $table  WHERE $key = '$value'" . (strcasecmp($table,'loan')===0 ? " AND loan_status <> 'DELETED'" : '');
 	return $query = $ci->db->query($sql)->result();
 
 
@@ -642,7 +642,7 @@ function get_previous_loan($customerID){
 	$ci->load->database();
 //	$ci->load->model('Dbc_users_model');
 
-	$sql="SELECT * FROM loan WHERE loan_customer = $customerID AND loan_id < (SELECT MAX(loan_id) FROM loan WHERE loan_customer = $customerID) ORDER BY loan_id DESC LIMIT 1 ";
+	$sql="SELECT * FROM loan WHERE loan_status <> 'DELETED' AND loan_customer = $customerID AND loan_id < (SELECT MAX(loan_id) FROM loan WHERE loan_status <> 'DELETED' AND loan_customer = $customerID) ORDER BY loan_id DESC LIMIT 1 ";
 	return $query = $ci->db->query($sql)->row();
 
 
@@ -714,7 +714,7 @@ function get_days_of_arreas($loadID){
     $result = $ci->db->query($sql, array($loadID))->row();
 
     // For bullet loans: recalculate with compound interest on OUTSTANDING BALANCE
-    $loan = $ci->db->get_where('loan', array('loan_id' => $loadID))->row();
+    $loan = $ci->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $loadID))->row();
     if ($loan && $loan->calculation_type == 'Bullet Payment') {
         $principal = floatval($loan->loan_principal);
         $monthly_rate = floatval($loan->loan_interest) / 100;
@@ -1588,7 +1588,7 @@ function get_pending_approval_count() {
     $ci =& get_instance();
     $ci->load->database();
 
-    $ci->db->from('loan');
+    $ci->db->from('loan')->where('loan.loan_status !=', 'DELETED');
     $ci->db->where('loan_status', 'RECOMMENDED');
     return $ci->db->count_all_results();
 }
@@ -1606,7 +1606,7 @@ function get_user_approvable_count() {
     $current_user_id = $ci->session->userdata('user_id');
 
     // Get all RECOMMENDED loans
-    $ci->db->from('loan');
+    $ci->db->from('loan')->where('loan.loan_status !=', 'DELETED');
     $ci->db->where('loan_status', 'RECOMMENDED');
     $loans = $ci->db->get()->result();
 
