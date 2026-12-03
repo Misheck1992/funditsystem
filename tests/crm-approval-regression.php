@@ -40,6 +40,7 @@ $test_ci->Loan_model=new class {
     public function add_loan($loan_number,$lamount,$lmonths,$interest,$product_id,$ldate,$loan_customer,$customer_type,$worthness_file,$narration,$added_by,$method,$fee_amount,$currency,$offtaker,$processing_fee,$appraisal_data=array()) {
         $GLOBALS['loan_calls'][]=compact('lamount','lmonths','interest','product_id','ldate','loan_customer','customer_type','narration','added_by','currency','processing_fee','appraisal_data');
         if (!empty($GLOBALS['loan_fail'])) return 'Invalid loan product.';
+        $per_month=$lamount/(int)$lmonths; // the real add_loan divides by the term
         $id=$GLOBALS['next_loan']++;
         get_instance()->db->query("INSERT INTO loan (loan_id,loan_customer,customer_type,loan_status) VALUES (?,?,?,'CREATED')",array($id,$loan_customer,$customer_type));
         return array('loan_id'=>$id,'loan_number'=>'TL'.$id.'/26');
@@ -217,6 +218,11 @@ $GLOBALS['loan_fail']=true;
 throws_rule(function() use($ap,$f1){$ap->approve($f1,9);},'Loan failure','Invalid loan product.');
 $GLOBALS['loan_fail']=false;
 check_sales(snapshot()===$before&&lead_row($f1)->status==='submitted'&&$db->where('id',$f1a)->get('crm_loan_applications')->row()->status==='submitted'&&count_of('crm_lead_events')===$ev,'Loan failure rolls back the customer and the lead');
+// A PHP Error from add_loan (months 0 staged before validation existed) becomes a rule refusal and rolls back.
+$db->where('id',$f1a)->update('crm_loan_applications',array('months'=>0));
+throws_rule(function() use($ap,$f1){$ap->approve($f1,9);},'Division by zero in add_loan','Application');
+$db->where('id',$f1a)->update('crm_loan_applications',array('months'=>12));
+check_sales(snapshot()===$before&&lead_row($f1)->status==='submitted'&&count_of('crm_lead_events')===$ev&&customer_copies()===$copies,'Error in add_loan rolls back the approval');
 $GLOBALS['audit_fail']=true;
 throws_rule(function() use($ap,$f1){$ap->approve($f1,9);},'Audit failure');
 $GLOBALS['audit_fail']=false;

@@ -51,6 +51,21 @@ class Crm_application_model extends CI_Model
         }
     }
 
+    // Loan terms are checked whenever they are given (approval divides by months), with or without a product.
+    private function assert_loan_values(array $clean)
+    {
+        $given = function ($k) use ($clean) { return isset($clean[$k]) && $clean[$k] !== null; };
+        if ($given('amount') && (!is_numeric($clean['amount']) || (float) $clean['amount'] <= 0)) {
+            throw new Crm_rule_exception('Amount must be a number greater than zero.');
+        }
+        if ($given('months') && (!preg_match('/^\d+$/', (string) $clean['months']) || (int) $clean['months'] <= 0)) {
+            throw new Crm_rule_exception('Months must be a whole number greater than zero.');
+        }
+        if ($given('interest') && (!is_numeric($clean['interest']) || (float) $clean['interest'] < 0)) {
+            throw new Crm_rule_exception('Interest must be a number of zero or more.');
+        }
+    }
+
     public function save_application($lead_id, array $data, $application_id, $actor_id)
     {
         $actor_id = (int) $actor_id;
@@ -61,6 +76,7 @@ class Crm_application_model extends CI_Model
             $v = is_string($data[$f]) ? trim($data[$f]) : $data[$f];
             $clean[$f] = $v === '' ? null : $v;
         }
+        $this->assert_loan_values($clean);
         $client_ref = isset($data['client_ref']) && $data['client_ref'] !== '' ? (string) $data['client_ref'] : null;
         $existing = null;
         if ($application_id) {

@@ -431,8 +431,10 @@ class Crm_approval_model extends CI_Model
                 );
             } catch (Crm_rule_exception $e) {
                 throw $e;
-            } catch (Exception $e) {
-                throw new Crm_rule_exception('Application ' . $app->reference . ': ' . $e->getMessage());
+            } catch (Throwable $e) {
+                // PHP Errors too (e.g. DivisionByZeroError): the surrounding atomic() rolls back on the rethrow.
+                log_message('error', 'CRM approval: add_loan failed for application ' . $app->reference . ': ' . $e->getMessage());
+                throw new Crm_rule_exception('Application ' . $app->reference . ': the loan could not be created (' . $e->getMessage() . ').');
             }
             if (!is_array($result)) throw new Crm_rule_exception((string) $result);
             $loan_id = (int) $result['loan_id'];

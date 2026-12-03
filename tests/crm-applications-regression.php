@@ -20,6 +20,15 @@ foreach (array('amount over max'=>array('amount'=>50001),'amount under min'=>arr
     try {$a->save_application($lid,$o+$data,$aid,5); throw new LogicException($label);} catch(Crm_rule_exception $e) {check_sales(true,$label);}
 }
 try {$a->save_application($lid,array('loan_product_id'=>99)+$data,$aid,5); throw new LogicException('bad product');} catch(Crm_rule_exception $e) {}
+// Loan values are validated whenever they are given, with or without a product.
+foreach (array('zero months'=>array('months'=>0),'negative months'=>array('months'=>-3),'fractional months'=>array('months'=>'1.5'),'text months'=>array('months'=>'six'),
+    'zero amount'=>array('amount'=>0),'negative amount'=>array('amount'=>-5),'text amount'=>array('amount'=>'lots'),'text amount, no product'=>array('loan_product_id'=>'','amount'=>'lots'),
+    'negative interest'=>array('interest'=>-1),'text interest'=>array('interest'=>'ten')) as $label=>$o) {
+    try {$a->save_application($lid,$o+$data,$aid,5); throw new LogicException($label);} catch(Crm_rule_exception $e) {check_sales(true,'Rejected: '.$label);}
+}
+$napps=$db->count_all('crm_loan_applications');
+try {$a->save_application($lid,array('months'=>0,'loan_product_id'=>''),null,5); throw new LogicException('new app zero months');} catch(Crm_rule_exception $e) {}
+check_sales($db->count_all('crm_loan_applications')===$napps,'Invalid new application is not created');
 check_sales((float)$db->where('id',$aid)->get('crm_loan_applications')->row()->amount===10000.0,'Rejected values not saved');
 $a->save_application($lid,array('amount'=>12000),$aid,5);
 check_sales((float)$db->where('id',$aid)->get('crm_loan_applications')->row()->amount===12000.0&&(int)$db->where('id',$aid)->get('crm_loan_applications')->row()->months===12,'Update changes only given fields');
