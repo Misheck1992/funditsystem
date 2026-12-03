@@ -1,6 +1,7 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 require_once APPPATH . 'libraries/Crm_rule_exception.php';
+require_once APPPATH . 'helpers/crm_helper.php';
 
 // Back-office loan applications: the review queue and the approve / send back / reject / delete actions (spec section 8).
 class Crm_applications extends CI_Controller
@@ -91,7 +92,7 @@ class Crm_applications extends CI_Controller
         $this->require_access('index');
         $lead = $this->Crm_lead_model->get((int) $id);
         if (!$lead) {
-            $this->session->set_flashdata('error', 'Lead not found.');
+            $this->session->set_flashdata('error', crm_flash_text('Lead not found.'));
             redirect('Crm_applications');
         }
         $uid = $this->uid();
@@ -112,10 +113,18 @@ class Crm_applications extends CI_Controller
                 'delete' => in_array($lead->status, array('draft', 'sent_back', 'submitted'), true) && $granted('delete'),
             ),
             'self_captured' => $uid === (int) $lead->created_by || $uid === (int) $lead->officer_id,
+            'customer_id_doc' => $this->id_document($lead),
             'dup' => $this->duplicates($lead),
             'linked_open' => $this->db->where('linked_lead_id', (int) $lead->id)->where_in('status', array('draft', 'submitted', 'sent_back'))->get('crm_leads')->result(),
             'people' => $names, 'branches' => $branches, 'products' => $products,
         ));
+    }
+
+    // ID document of the live individual an existing lead points at (shown read-only).
+    private function id_document($lead)
+    {
+        if ($lead->applicant_kind !== 'existing' || $lead->customer_type !== 'individual' || empty($lead->customer->ClientId)) return null;
+        return $this->db->select('IDType, IDNumber')->where('ClientId', $lead->customer->ClientId)->get('proofofidentity')->row();
     }
 
     // Live matches for a submitted new applicant; for closed leads the flags stored at the time.
@@ -135,7 +144,7 @@ class Crm_applications extends CI_Controller
         if (!$this->is_post()) redirect('Crm_applications');
         $lead = $this->Crm_lead_model->get((int) $id);
         if (!$lead) {
-            $this->session->set_flashdata('error', 'Lead not found.');
+            $this->session->set_flashdata('error', crm_flash_text('Lead not found.'));
             redirect('Crm_applications');
         }
         return $lead;
@@ -143,7 +152,7 @@ class Crm_applications extends CI_Controller
 
     private function refuse(Crm_rule_exception $e, $id)
     {
-        $this->session->set_flashdata('error', $e->getMessage());
+        $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
         redirect('Crm_applications/view/' . (int) $id);
     }
 
@@ -158,7 +167,7 @@ class Crm_applications extends CI_Controller
         } catch (Crm_rule_exception $e) {
             $this->refuse($e, $lead->id);
         }
-        $this->session->set_flashdata('success', $this->approved_message($done));
+        $this->session->set_flashdata('success', crm_flash_text($this->approved_message($done)));
         redirect('Crm_applications');
     }
 
@@ -184,7 +193,7 @@ class Crm_applications extends CI_Controller
         } catch (Crm_rule_exception $e) {
             $this->refuse($e, $lead->id);
         }
-        $this->session->set_flashdata('success', 'Lead ' . $lead->reference . ' sent back to the capturer.');
+        $this->session->set_flashdata('success', crm_flash_text('Lead ' . $lead->reference . ' sent back to the capturer.'));
         redirect('Crm_applications');
     }
 
@@ -196,7 +205,7 @@ class Crm_applications extends CI_Controller
         } catch (Crm_rule_exception $e) {
             $this->refuse($e, $lead->id);
         }
-        $this->session->set_flashdata('success', 'Lead ' . $lead->reference . ' rejected.');
+        $this->session->set_flashdata('success', crm_flash_text('Lead ' . $lead->reference . ' rejected.'));
         redirect('Crm_applications');
     }
 
@@ -208,7 +217,7 @@ class Crm_applications extends CI_Controller
         } catch (Crm_rule_exception $e) {
             $this->refuse($e, $lead->id);
         }
-        $this->session->set_flashdata('success', 'Lead ' . $lead->reference . ' deleted.');
+        $this->session->set_flashdata('success', crm_flash_text('Lead ' . $lead->reference . ' deleted.'));
         redirect('Crm_applications');
     }
 }

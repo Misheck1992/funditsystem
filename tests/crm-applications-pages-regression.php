@@ -70,9 +70,19 @@ check_sales(strpos($GLOBALS['flash']['success'],'42')!==false&&strpos($GLOBALS['
 // Duplicate refusal returns to the review screen with its message.
 $test_ci->Crm_approval_model->throw=new Crm_rule_exception('This applicant matches Bob "B".',array('duplicates'=>array((object)array('customer_id'=>3))));
 $GLOBALS['flash']=array();
-check_sales($run(function() use($c,$lid){$c->approve($lid);})==='Crm_applications/view/'.$lid&&$GLOBALS['flash']['error']==='This applicant matches Bob "B".','Duplicate refusal redirects to view with the message');
+check_sales($run(function() use($c,$lid){$c->approve($lid);})==='Crm_applications/view/'.$lid&&$GLOBALS['flash']['error']==='This applicant matches Bob &quot;B&quot;.','Duplicate refusal redirects to view with the message');
 $test_ci->Crm_approval_model->throw=new Crm_rule_exception('You cannot approve a lead you captured.');
 check_sales($run(function() use($c,$lid){$c->approve($lid);})==='Crm_applications/view/'.$lid,'Other refusals also return to the review screen');
+$test_ci->Crm_approval_model->throw=null;
+
+// Flash messages are HTML-escaped: toastr inserts them as HTML.
+$db->query("INSERT INTO individual_customers VALUES (42,900,'<img src=x onerror=alert(1)>','','Evil',NULL,NULL,'APPROVED',5)");
+$GLOBALS['calls']=array(); $GLOBALS['flash']=array(); $GLOBALS['post']=array();
+$run(function() use($c,$lid){$c->approve($lid);});
+check_sales(strpos($GLOBALS['flash']['success'],'&lt;img')!==false&&strpos($GLOBALS['flash']['success'],'<img')===false,'Approved message escapes the customer name');
+$test_ci->Crm_approval_model->throw=new Crm_rule_exception('Gender "<script>alert(1)</script>" is not allowed.'); $GLOBALS['flash']=array();
+$run(function() use($c,$lid){$c->approve($lid);});
+check_sales(strpos($GLOBALS['flash']['error'],'&lt;script&gt;')!==false&&strpos($GLOBALS['flash']['error'],'<script')===false,'Rule exception message is escaped');
 $test_ci->Crm_approval_model->throw=null;
 
 // Send back, reject, delete.
@@ -136,5 +146,20 @@ check_sales(strpos($h4,'Already a customer')!==false&&strpos($h4,'individual_cus
 $lrow=(object)array('id'=>3,'lead_id'=>5,'reference'=>'LA-2612-00003','lead_reference'=>'LD-2612-00005','customer_name'=>'<u>X</u>','applicant_kind'=>'new','customer_type'=>'individual','loan_product_id'=>1,'amount'=>5000,'currency'=>'ZMW','months'=>6,'source'=>'staff','officer_id'=>5,'submitted_at'=>'2026-12-01 09:00:00','created_at'=>'','status'=>'submitted','duplicate_flag'=>true,'completeness'=>80);
 $lh=$render2('crm/applications_list.php',array('tab'=>'submitted','tabs'=>Crm_applications::TABS,'rows'=>array($lrow),'filters'=>array('source'=>'staff'),'counts'=>array('submitted'=>1,'approved'=>0,'rejected'=>0,'sent_back'=>2,'all'=>3),'branches'=>array(),'officers'=>array(),'products'=>array((object)array('loan_product_id'=>1,'product_name'=>'Salary Advance'))));
 check_sales(strpos($lh,'Pending review')!==false&&strpos($lh,'id="data-table"')!==false&&strpos($lh,'Possible duplicate')!==false&&strpos($lh,'&lt;u&gt;')!==false&&strpos($lh,'Crm_applications/view/5')!==false&&strpos($lh,'Salary Advance')!==false,'List renders tabs, flag, escaped name, review link');
+// Closed lead: no decision forms.
+$closed=$clean; $closed['lead']=clone $rd['lead']; $closed['lead']->status='approved'; $closed['can']=array('approve'=>false,'send_back'=>false,'reject'=>false,'delete'=>false);
+$h5=$view2($closed);
+check_sales(strpos($h5,'Crm_applications/approve/')===false&&strpos($h5,'Crm_applications/reject/')===false&&strpos($h5,'Crm_applications/send_back/')===false&&strpos($h5,'Crm_applications/delete/')===false,'Closed lead shows no decision forms');
+// Controller computes can: an approved lead gets no actions even with every permission.
+$db->where('id',$lid)->update('crm_leads',array('status'=>'approved')); $GLOBALS['views']=array(); $GLOBALS['get']=array();
+$test_ci->load=new class {public function helper($n) {} public function model($n) {} public function view($v,$d=array()) {$GLOBALS['views'][]=array($v,$d);}};
+$c->view($lid);
+check_sales(!in_array(true,$GLOBALS['views'][1][1]['can'],true),'View grants no actions for a non-submitted lead');
+$db->where('id',$lid)->update('crm_leads',array('status'=>'submitted'));
+// Existing-customer record shows whitelisted fields only.
+$exl2=clone $rd['lead']; $exl2->applicant_kind='existing'; $exl2->existing_individual_id=1; $exl2->customer=(object)array('id'=>1,'ClientId'=>501,'Firstname'=>'Test','Lastname'=>'Customer','PhoneNumber'=>'099','added_by'=>'SECRETOFFICER','kinFullname'=>'SECRETKIN','approval_status'=>'Approved');
+$ex2=$clean; $ex2['lead']=$exl2; $ex2['customer_id_doc']=(object)array('IDType'=>'NRC','IDNumber'=>'123456/78/9');
+$h6=$view2($ex2);
+check_sales(strpos($h6,'Customer')!==false&&strpos($h6,'123456/78/9')!==false&&strpos($h6,'SECRETOFFICER')===false&&strpos($h6,'SECRETKIN')===false,'Existing customer shows whitelisted fields only');
 restore_error_handler();
 echo "CRM applications pages passed.\n";

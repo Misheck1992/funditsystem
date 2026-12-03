@@ -36,7 +36,11 @@ $blocking=$dup['blocking']??array(); $warnings=$dup['warnings']??array(); $open_
 <div class="alert alert-info"><strong>Already a customer.</strong> This is a loan for a live customer; the record below is read-only and only the loan application is reviewed.
 <a href="<?= $esc($live($lead->customer_type,$cid)) ?>">Open the customer record</a></div>
 <div class="card"><div class="card-body"><h5>Customer</h5>
-<?php if($cust): ?><?= $kv($cust,array('ClientId')) ?><?php else: ?><p class="text-muted">The customer record was not found.</p><?php endif; ?></div></div>
+<?php if($cust): $shown=array(); $fields=$business
+ ?array('EntityName','RegistrationNumber','TaxIdentificationNumber','phone_number','contact_email','street','city_town','province','category','approval_status')
+ :array('Title','Firstname','Middlename','Lastname','Gender','DateOfBirth','PhoneNumber','EmailAddress','AddressLine1','Province','City','Branch','approval_status');
+ foreach($fields as $fk) if(isset($cust->$fk)) $shown[$fk]=$cust->$fk;
+ if(!$business&&!empty($customer_id_doc)){ $shown['IDType']=$customer_id_doc->IDType; $shown['IDNumber']=$customer_id_doc->IDNumber; } ?><?= $kv($shown) ?><?php else: ?><p class="text-muted">The customer record was not found.</p><?php endif; ?></div></div>
 <?php else: ?>
 <div class="card"><div class="card-body"><h5><?= $business?'Business':'Applicant' ?> details</h5>
 <?= $lead->details?$kv($lead->details):'<p class="text-muted">No details captured.</p>' ?>

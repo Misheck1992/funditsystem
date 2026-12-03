@@ -1,6 +1,7 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 require_once APPPATH . 'libraries/Crm_rule_exception.php';
+require_once APPPATH . 'helpers/crm_helper.php';
 
 // Back-office leads: drafts that can be saved, left and resumed (spec section 8).
 class Crm_leads extends CI_Controller
@@ -98,7 +99,7 @@ class Crm_leads extends CI_Controller
         try {
             $id = $this->Crm_lead_model->create_lead(array('customer_type' => $type, 'source' => 'staff'), array(), $this->uid());
         } catch (Crm_rule_exception $e) {
-            $this->session->set_flashdata('error', $e->getMessage());
+            $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
             redirect('Crm_leads');
         }
         redirect('Crm_leads/edit/' . (int) $id . '/' . ($type === 'business' ? 'entity' : 'personal'));
@@ -108,7 +109,7 @@ class Crm_leads extends CI_Controller
     {
         $lead = $this->Crm_lead_model->get($id);
         if (!$lead) {
-            $this->session->set_flashdata('error', 'Lead not found.');
+            $this->session->set_flashdata('error', crm_flash_text('Lead not found.'));
             redirect('Crm_leads');
         }
         $steps = $this->steps_for($lead);
@@ -161,9 +162,9 @@ class Crm_leads extends CI_Controller
             } else {
                 redirect($back);
             }
-            $this->session->set_flashdata('success', 'Draft saved');
+            $this->session->set_flashdata('success', crm_flash_text('Draft saved'));
         } catch (Crm_rule_exception $e) {
-            $this->session->set_flashdata('error', $e->getMessage());
+            $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
         }
         redirect($back);
     }
@@ -230,9 +231,9 @@ class Crm_leads extends CI_Controller
                 'application_id' => $this->input->post('application_id', true),
                 'shareholder_id' => $this->input->post('shareholder_id', true),
             ), $this->uid());
-            $this->session->set_flashdata('success', 'Document uploaded');
+            $this->session->set_flashdata('success', crm_flash_text('Document uploaded'));
         } catch (Crm_rule_exception $e) {
-            $this->session->set_flashdata('error', $e->getMessage());
+            $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
         }
         redirect($back);
     }
@@ -244,11 +245,11 @@ class Crm_leads extends CI_Controller
         try {
             $this->Crm_workflow_model->submit((int) $id, $this->uid());
         } catch (Crm_rule_exception $e) {
-            $this->session->set_flashdata('error', $e->getMessage());
+            $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
             if (!empty($e->details['missing'])) $this->session->set_flashdata('crm_missing', $e->details['missing']);
             redirect($back);
         }
-        $this->session->set_flashdata('success', 'Lead submitted for review.');
+        $this->session->set_flashdata('success', crm_flash_text('Lead submitted for review.'));
         redirect('Crm_leads');
     }
 
@@ -262,7 +263,7 @@ class Crm_leads extends CI_Controller
                 $lead_id = $this->Crm_application_model->attach_for_existing_customer(
                     $type, (int) $this->input->post('customer_id'), array(), array('source' => 'staff'), $this->uid());
             } catch (Crm_rule_exception $e) {
-                $this->session->set_flashdata('error', $e->getMessage());
+                $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
                 redirect('Crm_leads/existing/' . $kind);
             }
             redirect('Crm_leads/edit/' . (int) $lead_id . '/application');
