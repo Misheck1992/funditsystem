@@ -24,3 +24,16 @@ $config['crm_required']['application'] = array(
 );
 $config['crm_upload_max_kb'] = 5120;
 $config['crm_upload_types'] = array('image/jpeg', 'image/png', 'application/pdf');
+
+// Values the live enum columns accept (read from the live schema). Approval refuses anything else;
+// the lead forms offer exactly these. Key => array(allowed values).
+$config['crm_enums'] = array(
+    'Gender' => array('MALE', 'FEMALE', 'OTHER'),                                  // individual_customers.Gender
+    'IDType' => array('DRIVING_LISENCE', 'NATIONAL_IDENTITY_CARD', 'PASSPORT', 'WORK_PERMIT',
+        'VOTER_REGISTRATION', 'PUBLIC_STATE_OFFICIAL_LETTER', 'DEFAULT'),          // proofofidentity.IDType
+    'shareholder_gender' => array('male', 'female'),                               // shareholders.gender
+    'entity_type' => array('Sole Proprietorship', 'Partnership', 'Limited Company'), // corporate_customers.entity_type
+    'category' => array('client', 'off_taker'),                                    // corporate_customers.category
+);
+// corporate_customers.Country is varchar(2): a two-letter country code.
+$config['crm_business_country_length'] = 2;

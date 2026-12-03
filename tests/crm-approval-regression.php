@@ -40,8 +40,9 @@ $test_ci->Loan_model=new class {
     public function add_loan($loan_number,$lamount,$lmonths,$interest,$product_id,$ldate,$loan_customer,$customer_type,$worthness_file,$narration,$added_by,$method,$fee_amount,$currency,$offtaker,$processing_fee,$appraisal_data=array()) {
         $GLOBALS['loan_calls'][]=compact('lamount','lmonths','interest','product_id','ldate','loan_customer','customer_type','narration','added_by','currency','processing_fee','appraisal_data');
         if (!empty($GLOBALS['loan_fail'])) return 'Invalid loan product.';
-        get_instance()->db->query("REPLACE INTO loan (loan_id,loan_customer,customer_type,loan_status) VALUES (500,?,?,'CREATED')",array($loan_customer,$customer_type));
-        return array('loan_id'=>500,'loan_number'=>'TL0001/26');
+        $id=$GLOBALS['next_loan']++;
+        get_instance()->db->query("INSERT INTO loan (loan_id,loan_customer,customer_type,loan_status) VALUES (?,?,?,'CREATED')",array($id,$loan_customer,$customer_type));
+        return array('loan_id'=>$id,'loan_number'=>'TL'.$id.'/26');
     }
 };
 function send_loan_application_email($to,$name,$loan_number,$amount) {
@@ -49,19 +50,28 @@ function send_loan_application_email($to,$name,$loan_number,$amount) {
     $GLOBALS['mails'][]=compact('to','name','loan_number','amount');
 }
 function send_sms($to,$text) {$GLOBALS['sms'][]=compact('to','text');}
-$ap=new Crm_approval_model(); $test_ci->Crm_approval_model=$ap;
+$GLOBALS['next_loan']=500;
+// Files live under a throwaway root, never the project's uploads folder.
+$GLOBALS['root']=str_replace(chr(92),'/',sys_get_temp_dir()).'/crm_approval_test_'.uniqid().'/';
+mkdir($GLOBALS['root'].'uploads/crm',0777,true);
+$ap=new class extends Crm_approval_model {protected function site_root() {return $GLOBALS['root'];}};
+$test_ci->Crm_approval_model=$ap;
+function put_file($path) {$f=$GLOBALS['root'].'uploads/'.$path; if(!is_dir(dirname($f))) mkdir(dirname($f),0777,true); file_put_contents($f,'data:'.$path);}
+function customer_copies() {$d=$GLOBALS['root'].'uploads/customer_documents/individual'; if(!is_dir($d)) return array(); $out=array(); foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d,FilesystemIterator::SKIP_DOTS)) as $f) $out[]=str_replace(chr(92),'/',$f->getPathname()); sort($out); return $out;}
 function count_of($t) {return get_instance()->db->count_all($t);}
 function snapshot() {$s=array(); foreach (array('individual_customers','proofofidentity','corporate_customers','account','bank_details','shareholders','corporate_shareholders','file_library','bank_statements','loan','loan_files') as $t) $s[$t]=count_of($t); return $s;}
 function lead_row($id) {return get_instance()->db->where('id',$id)->get('crm_leads')->row();}
 
 // A complete, submitted new individual lead captured by officer 7.
-function individual_lead($idnumber,array $extra=array(),$officer=7) {
+function individual_lead($idnumber,array $extra=array(),$officer=7,$branch=1) {
     global $m,$a,$w,$db;
     $GLOBALS['uid']=$officer;
-    $lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>1),$extra+array('Title'=>'Ms','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01',
+    $lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>$branch),$extra+array('Title'=>'Ms','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01',
         'PhoneNumber'=>'0966 555 444','EmailAddress'=>'ann@example.com','Province'=>'Lusaka','City'=>'Lusaka','Profession'=>'Teacher','SourceOfIncome'=>'Salary','GrossMonthlyIncome'=>5000,
         'IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>$idnumber,'IssueDate'=>'2015-01-01'),$officer);
     $ref=lead_row($lid)->reference;
+    foreach (array('id_front','id_back','photograph','signature','payslip') as $t) put_file("crm/$ref/{$t}_ab12.jpg");
+    put_file("crm/$ref/collateral_photo_cd34.jpg");
     foreach (array('id_front','id_back','photograph','signature','payslip') as $t) $db->insert('crm_lead_documents',array('lead_id'=>$lid,'doc_type'=>$t,'file_path'=>"crm/$ref/{$t}_ab12.jpg",'original_name'=>"$t.jpg",'mime'=>'image/jpeg','size'=>1234,'uploaded_by'=>$officer));
     $m->save_bank_details($lid,array(array('account_name'=>'Ann Banda','account_number'=>'0011','bank_name'=>'Zanaco','bank_branch'=>4)),$officer);
     $aid=$a->save_application($lid,array('loan_product_id'=>1,'amount'=>10000,'months'=>12,'interest'=>10,'currency'=>'ZMW','loan_date'=>'2026-12-01','narration'=>'Stock','processing_fee'=>150,'security_notes'=>'Car','risk_analysis'=>'Low'),null,$officer);
@@ -74,6 +84,7 @@ function individual_lead($idnumber,array $extra=array(),$officer=7) {
 
 // 1. Complete new individual lead
 list($lid,$aid)=individual_lead('111111/11/1');
+$l1ref=lead_row($lid)->reference;
 $GLOBALS['loan_calls']=array();
 $r=$ap->approve($lid,9);
 $c=$db->get('individual_customers')->result();
@@ -86,7 +97,9 @@ $acc=$db->where('client_id',$c->id)->get('account')->row();
 check_sales($acc&&$acc->account_status==='Active'&&(int)$acc->account_type===1&&(int)$acc->account_type_product===2,'Savings account created Active');
 check_sales($db->where('customer_id',$c->id)->count_all_results('bank_details')===1,'Bank details copied');
 $fl=$db->where('owner_type','individual')->where('owner_id',$c->id)->get('file_library')->result();
-check_sales(count($fl)===1&&$fl[0]->file_category==='loan_application_income'&&strpos($fl[0]->file_path,'uploads/crm/')===0,'Other customer documents in file_library');
+check_sales(count($fl)===1&&$fl[0]->file_category==='loan_application_income'&&$fl[0]->file_name==='payslip.jpg'&&(int)$fl[0]->is_public===0
+    &&preg_match('#^uploads/customer_documents/individual/'.$c->id.'/[0-9a-f]{32}\.jpg$#',$fl[0]->file_path),'Other customer documents in file_library, in the Customer_documents folder');
+check_sales(is_file($GLOBALS['root'].$fl[0]->file_path)&&file_get_contents($GLOBALS['root'].$fl[0]->file_path)==='data:crm/'.$l1ref.'/payslip_ab12.jpg'&&is_file($GLOBALS['root'].'uploads/crm/'.$l1ref.'/payslip_ab12.jpg'),'Document copied (source kept) where Customer_documents::download serves it');
 $call=$GLOBALS['loan_calls'][0];
 check_sales(count($GLOBALS['loan_calls'])===1&&(int)$call['added_by']===7&&$call['customer_type']==='individual'&&(int)$call['loan_customer']===(int)$c->id&&(int)$call['product_id']===1&&(float)$call['lamount']===10000.0&&$call['appraisal_data']['security_notes']==='Car'&&$call['appraisal_data']['risk_analysis']==='Low','add_loan called with officer, type and appraisal');
 check_sales($db->where('loan_id',500)->get('loan')->row()->loan_status==='INITIATED','Loan status set to INITIATED');
@@ -170,6 +183,7 @@ check_sales($r['customer_id']===70&&count_of('individual_customers')===$n&&count
 $GLOBALS['uid']=7;
 $ind=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>1),array('Firstname'=>'Own'),7);
 $bus=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>2,'linked_lead_id'=>$ind),array('EntityName'=>'Biz Ltd','RegistrationNumber'=>'RC-77','contact_email'=>'biz@example.com','Country'=>'ZM','phone_number'=>'0211 1'),7);
+$m->save_bank_details($bus,array(array('account_name'=>'Biz Ltd','account_number'=>'777','bank_name'=>'Zanaco','bank_branch'=>4)),7);
 $bapp=$a->save_application($bus,array('loan_product_id'=>1,'amount'=>20000,'months'=>12,'interest'=>10,'currency'=>'ZMW','loan_date'=>'2026-12-01'),null,7);
 $GLOBALS['uid']=9;
 $db->where('id',$bus)->update('crm_leads',array('status'=>'submitted')); $db->where('id',$bapp)->update('crm_loan_applications',array('status'=>'submitted'));
@@ -184,8 +198,9 @@ $db->insert('crm_lead_shareholders',array('lead_id'=>$bus,'title'=>'Mr','first_n
 $sh=$db->insert_id();
 foreach (array(array('company_certificate',null),array('business_profile',null),array('business_record',null),array('id_file',$sh)) as $d)
     $db->insert('crm_lead_documents',array('lead_id'=>$bus,'shareholder_id'=>$d[1],'doc_type'=>$d[0],'file_path'=>"crm/$bref/{$d[0]}_ef56.pdf",'original_name'=>$d[0].'.pdf','mime'=>'application/pdf','size'=>10,'uploaded_by'=>7));
-$GLOBALS['loan_calls']=array(); $GLOBALS['mails']=array();
+$GLOBALS['loan_calls']=array(); $GLOBALS['mails']=array(); $nb=count_of('bank_details');
 $r=$ap->approve($bus,9);
+check_sales(count_of('bank_details')===$nb,'Business bank details are not copied to bank_details');
 $co=$db->where('crm_lead_id',$bus)->get('corporate_customers')->row();
 check_sales($r['customer_type']==='corporate'&&$co&&$r['customer_id']===(int)$co->id&&$co->approval_status==='Approved'&&$co->Branch==='2'&&(int)$co->added_by===7&&(int)$co->linked_individual_id===(int)lead_row($lid)->converted_individual_id&&(int)$co->registered_as_sales_agent===1,'Corporate customer created, linked individual resolved');
 check_sales($co->company_certificate==="crm/$bref/company_certificate_ef56.pdf"&&$co->business_profile==="crm/$bref/business_profile_ef56.pdf"&&$co->EntityName==='Biz Ltd'&&$co->ClientId!=='','Corporate document columns from doc types');
@@ -197,7 +212,7 @@ check_sales($GLOBALS['loan_calls'][0]['customer_type']==='institution'&&(int)lea
 
 // Review Focus 4: failures roll everything back
 list($f1,$f1a)=individual_lead('333333/33/3');
-$before=snapshot(); $ev=count_of('crm_lead_events');
+$before=snapshot(); $ev=count_of('crm_lead_events'); $copies=customer_copies();
 $GLOBALS['loan_fail']=true;
 throws_rule(function() use($ap,$f1){$ap->approve($f1,9);},'Loan failure','Invalid loan product.');
 $GLOBALS['loan_fail']=false;
@@ -206,16 +221,50 @@ $GLOBALS['audit_fail']=true;
 throws_rule(function() use($ap,$f1){$ap->approve($f1,9);},'Audit failure');
 $GLOBALS['audit_fail']=false;
 check_sales(snapshot()===$before&&lead_row($f1)->status==='submitted'&&count_of('crm_lead_events')===$ev,'Audit failure rolls back the approval');
+check_sales(customer_copies()===$copies,'Rolled-back approvals leave no copied files');
 
 // A notification failure never undoes approval
 $GLOBALS['mail_fail']=true;
 $r=$ap->approve($f1,9);
 $GLOBALS['mail_fail']=false;
-check_sales(lead_row($f1)->status==='approved'&&$r['loan_ids']===array(500),'Notification failure leaves the approval in place');
+check_sales(lead_row($f1)->status==='approved'&&count($r['loan_ids'])===1&&$db->where('loan_id',$r['loan_ids'][0])->count_all_results('loan')===1,'Notification failure leaves the approval in place');
 
 // Sales agents cannot approve leads outside their scope
 list($hid,)=individual_lead('444444/44/4',array(),8);
 $GLOBALS['agent']=true; $GLOBALS['uid']=9;
 throws_rule(function() use($ap,$hid){$ap->approve($hid,9);},'Out-of-scope lead','Lead not found');
 $GLOBALS['agent']=false;
+// Existing-customer lead whose live customer is Rejected
+$db->query("INSERT INTO individual_customers (id,ClientId,Firstname,Lastname,EmailAddress,Branch,approval_status,added_by) VALUES (80,9080,'Rita','Rej','','LSK01','Approved',8)");
+$GLOBALS['uid']=7;
+$exr=$a->attach_for_existing_customer('individual',80,array('loan_product_id'=>1,'amount'=>2000,'months'=>6,'interest'=>10,'currency'=>'ZMW','loan_date'=>'2026-12-01'),array('source'=>'staff','branch_id'=>1),7);
+$w->submit($exr,7);
+$GLOBALS['uid']=9;
+$db->where('id',80)->update('individual_customers',array('approval_status'=>'Rejected'));
+$before=snapshot();
+throws_rule(function() use($ap,$exr){$ap->approve($exr,9);},'Existing customer Rejected','Rejected');
+check_sales(snapshot()===$before&&lead_row($exr)->status==='submitted','Rejected existing customer writes nothing');
+
+// Branch missing or unknown
+list($nob,)=individual_lead('555555/55/5');
+$db->where('id',$nob)->update('crm_leads',array('branch_id'=>null));
+$before=snapshot();
+throws_rule(function() use($ap,$nob){$ap->approve($nob,9);},'Missing branch','Choose a branch');
+$db->where('id',$nob)->update('crm_leads',array('branch_id'=>99));
+throws_rule(function() use($ap,$nob){$ap->approve($nob,9);},'Unknown branch','no longer exists');
+check_sales(snapshot()===$before&&lead_row($nob)->status==='submitted','Branch refusals write nothing');
+
+// Values the live enums would not accept
+list($bad,)=individual_lead('666666/66/6',array('Gender'=>'F'));
+$before=snapshot();
+throws_rule(function() use($ap,$bad){$ap->approve($bad,9);},'Bad gender','Gender "F"');
+check_sales(snapshot()===$before&&lead_row($bad)->status==='submitted','Enum refusal writes nothing');
+$db->where('lead_id',$bad)->update('crm_lead_individuals',array('Gender'=>'FEMALE'));
+$db->where('lead_id',$bus)->update('crm_lead_businesses',array('Country'=>'Zambia'));
+$db->where('id',$bus)->update('crm_leads',array('status'=>'submitted'));
+throws_rule(function() use($ap,$bus){$ap->approve($bus,9);},'Bad business country','Country "Zambia"');
+$db->where('id',$bus)->update('crm_leads',array('status'=>'approved'));
+
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($GLOBALS['root'],FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir()?rmdir($f->getPathname()):unlink($f->getPathname());
+rmdir($GLOBALS['root']);
 echo "CRM approval model passed.\n";

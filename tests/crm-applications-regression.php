@@ -3,7 +3,7 @@
 ob_start(); require __DIR__.'/crm-leads-regression.php'; ob_end_clean();
 require APPPATH.'models/Crm_application_model.php';
 $test_ci->Crm_lead_model=$m; $GLOBALS['audit_fail']=false; $GLOBALS['uid']=5; $GLOBALS['agent']=false;
-$db->query('CREATE TEMPORARY TABLE loan_products (id INT PRIMARY KEY, minimum_principal DECIMAL(15,2), maximum_principal DECIMAL(15,2), interest_min FLOAT, interest_max FLOAT)');
+$db->query('CREATE TEMPORARY TABLE loan_products (loan_product_id INT PRIMARY KEY, minimum_principal DECIMAL(15,2), maximum_principal DECIMAL(15,2), interest_min FLOAT, interest_max FLOAT)');
 $db->query('INSERT INTO loan_products VALUES (1,1000,50000,5,20)');
 $db->query('INSERT INTO loan_products VALUES (2,NULL,NULL,NULL,NULL),(3,NULL,1000,NULL,NULL)');
 $a=new Crm_application_model();

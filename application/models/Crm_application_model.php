@@ -31,7 +31,7 @@ class Crm_application_model extends CI_Model
     private function assert_within_product($values)
     {
         if (empty($values['loan_product_id'])) return;
-        $product = $this->db->where('id', (int) $values['loan_product_id'])->get('loan_products')->row();
+        $product = $this->db->where('loan_product_id', (int) $values['loan_product_id'])->get('loan_products')->row();
         if (!$product) throw new Crm_rule_exception('Loan product not found.');
         $min = $product->minimum_principal;
         $max = $product->maximum_principal;

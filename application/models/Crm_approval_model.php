@@ -35,9 +35,13 @@ class Crm_approval_model extends CI_Model
         'income' => 'Payslip / proof of income', 'employment' => 'Employment letter', 'other' => 'Other supporting document',
     );
 
+    // Files copied during the current approval; removed again if it rolls back.
+    private $copied = array();
+
     public function __construct()
     {
         parent::__construct();
+        $this->config->load('crm');
         $this->load->model('Crm_lead_model');
         $this->load->model('Crm_workflow_model');
         $this->load->model('Crm_duplicates_model');
@@ -51,9 +55,17 @@ class Crm_approval_model extends CI_Model
         $override = trim((string) ($options['override_reason'] ?? ''));
         $override = $override === '' ? null : $override;
 
-        $done = $this->Crm_lead_model->atomic(function () use ($lead_id, $reviewer_id, $use_existing, $override) {
-            return $this->convert((int) $lead_id, $reviewer_id, $use_existing, $override);
-        });
+        $this->copied = array();
+        try {
+            $done = $this->Crm_lead_model->atomic(function () use ($lead_id, $reviewer_id, $use_existing, $override) {
+                return $this->convert((int) $lead_id, $reviewer_id, $use_existing, $override);
+            });
+        } catch (Throwable $e) {
+            foreach ($this->copied as $file) if (is_file($file)) @unlink($file);
+            $this->copied = array();
+            throw $e;
+        }
+        $this->copied = array();
         $this->notify($done['customer_type'], $done['customer_id'], $done['loans']);
         return array(
             'customer_type' => $done['customer_type'],
@@ -83,12 +95,14 @@ class Crm_approval_model extends CI_Model
             }
             $linked_individual_id = (int) $linked->converted_individual_id;
         }
-        // 4. Duplicates (new applicants only).
+        // 4. Duplicates (new applicants only), after the staged values are known to fit the live columns.
         $used_existing = false;
         $customer_id = null;
         if ($lead->applicant_kind === 'existing') {
             $customer_id = $this->existing_customer($lead);
         } else {
+            $this->assert_branch($lead);
+            $this->assert_live_values($lead);
             $blocking = $this->Crm_duplicates_model->find($lead->id)['blocking'];
             foreach ($blocking as $match) {
                 if ($match->approval_status === 'Rejected') {
@@ -138,9 +152,45 @@ class Crm_approval_model extends CI_Model
     {
         $business = $lead->customer_type === 'business';
         $id = (int) ($business ? $lead->existing_corporate_id : $lead->existing_individual_id);
-        $row = $id > 0 ? $this->db->select('id')->where('id', $id)->get($business ? 'corporate_customers' : 'individual_customers')->row() : null;
+        $row = $id > 0 ? $this->db->select('id, approval_status')->where('id', $id)->get($business ? 'corporate_customers' : 'individual_customers')->row() : null;
         if (!$row) throw new Crm_rule_exception('The existing customer on this lead was not found.');
+        if ($row->approval_status === 'Rejected') throw new Crm_rule_exception('The existing customer on this lead is Rejected. Reject this lead instead.');
         return $id;
+    }
+
+    private function assert_branch($lead)
+    {
+        if (empty($lead->branch_id)) throw new Crm_rule_exception('Choose a branch for this lead before approving it.');
+        if (!$this->db->where('id', (int) $lead->branch_id)->count_all_results('branches')) {
+            throw new Crm_rule_exception('The branch on this lead (#' . (int) $lead->branch_id . ') no longer exists. Choose another branch before approving.');
+        }
+    }
+
+    private function assert_value($field, $value, array $allowed)
+    {
+        if (self::blank($value) || in_array((string) $value, $allowed, true)) return;
+        throw new Crm_rule_exception($field . ' "' . $value . '" is not accepted. Use one of: ' . implode(', ', $allowed) . '.');
+    }
+
+    // Staged values bound for live enum columns must be values those columns accept (config crm_enums).
+    private function assert_live_values($lead)
+    {
+        $enums = $this->config->item('crm_enums');
+        $d = $this->details($lead);
+        if ($lead->customer_type !== 'business') {
+            $this->assert_value('Gender', $d->Gender, $enums['Gender']);
+            $this->assert_value('ID type', $d->IDType, $enums['IDType']);
+            return;
+        }
+        $this->assert_value('Entity type', $d->entity_type, $enums['entity_type']);
+        $this->assert_value('Category', $d->category, $enums['category']);
+        $len = (int) $this->config->item('crm_business_country_length');
+        if (!self::blank($d->Country) && strlen((string) $d->Country) !== $len) {
+            throw new Crm_rule_exception('Country "' . $d->Country . '" is not accepted. Use the ' . $len . '-letter country code.');
+        }
+        foreach ($this->db->where('lead_id', (int) $lead->id)->get('crm_lead_shareholders')->result() as $h) {
+            $this->assert_value('Shareholder gender', $h->gender, $enums['shareholder_gender']);
+        }
     }
 
     private function details($lead)
@@ -265,7 +315,7 @@ class Crm_approval_model extends CI_Model
             $sid = $this->insert_row('shareholders', $sh + array('corporate_id' => $id, 'added_by' => $officer));
             $this->insert_row('corporate_shareholders', array('corporate_id' => $id, 'shareholder_id' => $sid, 'percentage_value' => (float) $h->percentage_value));
         }
-        $this->copy_bank_details($lead, $id);
+        // bank_details is keyed to individual customers only; a business's bank details stay in the CRM.
         $placed = array_values(array_map(function ($d) { return (int) $d->id; }, $id_files));
         $this->library_documents(true, $id, $this->customer_documents($docs, self::BUSINESS_DOC_COLUMNS, $placed), $reviewer_id);
         return $id;
@@ -323,14 +373,39 @@ class Crm_approval_model extends CI_Model
     {
         foreach ($docs as $doc) {
             $cat = self::LIBRARY_CATEGORIES[$doc->doc_type] ?? 'other';
+            // Individuals: Customer_documents::download only serves uploads/customer_documents/individual/<id>/,
+            // so the file is copied there. Corporate rows keep the uploads/ path, which Files_controller reads.
+            $path = $business ? 'uploads/' . $doc->file_path : $this->copy_to_customer_folder($doc, $customer_id);
             $this->insert_row('file_library', array(
                 'owner_type' => $business ? 'corporate' : 'individual', 'owner_id' => $customer_id,
                 'file_category' => 'loan_application_' . $cat, 'file_type' => (string) $doc->mime,
-                'file_name' => $doc->original_name ?: basename($doc->file_path), 'file_path' => 'uploads/' . $doc->file_path,
+                'file_name' => $doc->original_name ?: basename($doc->file_path), 'file_path' => $path,
                 'file_size' => (int) $doc->size, 'is_public' => 0, 'added_by' => (int) ($doc->uploaded_by ?: $reviewer_id),
                 'description' => self::LIBRARY_LABELS[$cat],
             ));
         }
+    }
+
+    // Front-controller directory (FCPATH): stored paths such as uploads/... are relative to it.
+    protected function site_root()
+    {
+        $root = defined('FCPATH') ? FCPATH : dirname(APPPATH) . '/';
+        return rtrim(str_replace(chr(92), '/', $root), '/') . '/';
+    }
+
+    // Copies (never moves) a CRM file into the customer's document folder; returns the stored path.
+    private function copy_to_customer_folder($doc, $customer_id)
+    {
+        $root = $this->site_root();
+        $source = $root . 'uploads/' . $doc->file_path;
+        if (!is_file($source)) throw new Crm_rule_exception('The file for document "' . ($doc->original_name ?: $doc->doc_type) . '" is missing. Upload it again before approving.');
+        $folder = 'uploads/customer_documents/individual/' . (int) $customer_id . '/';
+        if (!is_dir($root . $folder) && !mkdir($root . $folder, 0755, true)) throw new Crm_rule_exception('Could not create the customer document folder.');
+        $ext = strtolower(pathinfo($doc->file_path, PATHINFO_EXTENSION));
+        $relative = $folder . bin2hex(random_bytes(16)) . ($ext !== '' ? '.' . $ext : '');
+        if (!copy($source, $root . $relative)) throw new Crm_rule_exception('Could not copy document "' . ($doc->original_name ?: $doc->doc_type) . '".');
+        $this->copied[] = $root . $relative;
+        return $relative;
     }
 
     private function create_loans($lead, $business, $customer_id, array $docs, $reviewer_id)
