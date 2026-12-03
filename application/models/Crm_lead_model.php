@@ -45,26 +45,14 @@ class Crm_lead_model extends CI_Model
         }
     }
 
-    // Single place that records a lead event: crm_lead_events row plus the audit log.
+    // Delegates to Crm_workflow_model::record_event, the one implementation. The workflow model is
+    // loaded lazily here because it loads this model in its constructor (avoids a load cycle).
     public function record_event($lead_id, $action, $actor_id, $from = null, $to = null, $comment = null, $application_id = null)
     {
-        $lead = $this->db->select('source,reference')->where('id', (int) $lead_id)->get('crm_leads')->row();
+        $lead = $this->db->select('source')->where('id', (int) $lead_id)->get('crm_leads')->row();
         $types = array('website' => 'website', 'field_app' => 'officer');
-        $now = date('Y-m-d H:i:s');
-        $this->db->insert('crm_lead_events', array(
-            'lead_id' => (int) $lead_id, 'application_id' => $application_id, 'action' => $action,
-            'from_status' => $from, 'to_status' => $to, 'comment' => $comment,
-            'actor_type' => $lead ? ($types[$lead->source] ?? 'staff') : 'staff',
-            'actor_id' => (int) $actor_id, 'created_at' => $now,
-        ));
-        $ok = log_activity(array(
-            'user_id' => (int) $actor_id,
-            'activity' => 'CRM lead ' . ($lead ? $lead->reference : $lead_id) . ': ' . $action,
-            'activity_cate' => 'crm_' . $action,
-            'old_data' => json_encode(array('status' => $from)),
-            'new_data' => json_encode(array('status' => $to, 'comment' => $comment)),
-        ));
-        if ($ok === false) throw new Crm_rule_exception('The action could not be audited, so nothing was saved.');
+        $this->load->model('Crm_workflow_model');
+        $this->Crm_workflow_model->record_event($lead_id, $action, $from, $to, $comment, $lead ? ($types[$lead->source] ?? 'staff') : 'staff', $actor_id, $application_id);
     }
 
     public function next_reference($prefix)

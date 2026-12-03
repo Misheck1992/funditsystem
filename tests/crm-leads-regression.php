@@ -29,6 +29,8 @@ $test_ci->config=new class {
 };
 $test_ci->load=new class {public function helper($n) {} public function model($n) {}};
 $m=new Crm_lead_model();
+require APPPATH.'models/Crm_workflow_model.php';
+$test_ci->Crm_lead_model=$m; $test_ci->Crm_workflow_model=new Crm_workflow_model(); $test_ci->Crm_workflow_model->Crm_lead_model=$m;
 $ym=date('ym');
 check_sales($m->next_reference('LD')==="LD-$ym-00001"&&$m->next_reference('LD')==="LD-$ym-00002",'References increment');
 $db->query("UPDATE crm_sequences SET period='0001'");
