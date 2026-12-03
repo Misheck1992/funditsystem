@@ -18,6 +18,7 @@ class Crm_applications extends CI_Controller
         $this->load->model('Crm_workflow_model');
         $this->load->model('Crm_duplicates_model');
         $this->load->model('Crm_approval_model');
+        $this->load->model('Sales_agent_customers_model');
         $this->config->load('crm');
     }
 
@@ -113,6 +114,8 @@ class Crm_applications extends CI_Controller
                 'delete' => in_array($lead->status, array('draft', 'sent_back', 'submitted'), true) && $granted('delete'),
             ),
             'self_captured' => $uid === (int) $lead->created_by || $uid === (int) $lead->officer_id,
+            // Sales Agents see duplicate counts only: the matches are other agents' customers and leads.
+            'agent_view' => (bool) $this->Sales_agent_customers_model->is_sales_agent(),
             'customer_id_doc' => $this->id_document($lead),
             'dup' => $this->duplicates($lead),
             'linked_open' => $this->db->where('linked_lead_id', (int) $lead->id)->where_in('status', array('draft', 'submitted', 'sent_back'))->get('crm_leads')->result(),

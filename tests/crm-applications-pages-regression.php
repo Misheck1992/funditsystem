@@ -115,6 +115,11 @@ $c->view($lid);
 check_sales($GLOBALS['views'][1][0]==='crm/review','View renders crm/review');
 $rd=$GLOBALS['views'][1][1];
 check_sales(isset($rd['lead'])&&isset($rd['dup'])&&$rd['can']['approve']===true&&$rd['can']['reject']===true,'View passes lead, duplicates and the granted actions');
+check_sales($rd['agent_view']===false,'Reviewer is not given the agent view');
+$GLOBALS['agent']=true; $GLOBALS['uid']=5; $GLOBALS['views']=array();
+$c->view($lid);
+check_sales($GLOBALS['views'][1][1]['agent_view']===true,'Sales Agent gets the agent view');
+$GLOBALS['agent']=false; $GLOBALS['uid']=9;
 set_error_handler(function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);},E_WARNING|E_NOTICE);
 $render2=function($file,$data){extract($data); ob_start(); require APPPATH.'views/'.$file; return ob_get_clean();};
 $view2=function($data) use($test_ci,$render2){$b=$render2->bindTo($test_ci,null); return $b('crm/review.php',$data);};
@@ -134,6 +139,11 @@ $flag=$clean; $flag['dup']=array('blocking'=>array((object)array('customer_type'
 $h3=$view2($flag);
 check_sales(substr_count($h3,'name="use_existing_customer_id"')===2&&strpos($h3,'Use existing customer')!==false&&strpos($h3,'name="override_reason"')!==false,'Flagged lead: one Use existing customer choice per match and an override reason');
 check_sales(strpos($h3,'Bob <b>')===false&&strpos($h3,'LD-2612-00009')!==false&&strpos($h3,'individual_customers/read/8')!==false,'Duplicate panel escapes names and lists warnings and open leads');
+// Sales Agents see only how many matches there are, never other people's names or references.
+$ag=$flag; $ag['agent_view']=true;
+$h3a=$view2($ag);
+check_sales(strpos($h3a,'Bob')===false&&strpos($h3a,'Fam')===false&&strpos($h3a,'Open One')===false&&strpos($h3a,'LD-2612-00009')===false&&strpos($h3a,'individual_customers/read/')===false&&strpos($h3a,'name="use_existing_customer_id"')===false,'Agent view hides duplicate names, references and links');
+check_sales(strpos($h3a,'4 possible matches')!==false&&strpos($h3a,'a reviewer will check')!==false,'Agent view shows the match count');
 // Rejected blocking match: no use-existing choice for it.
 $rej=$flag; $rej['dup']['blocking'][0]->approval_status='Rejected';
 check_sales(substr_count($view2($rej),'name="use_existing_customer_id"')===1,'A Rejected match cannot be chosen');

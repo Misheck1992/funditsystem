@@ -27,6 +27,8 @@ foreach($lead->documents as $d){
 }
 $status_label=ucfirst(str_replace('_',' ',$lead->status));
 $blocking=$dup['blocking']??array(); $warnings=$dup['warnings']??array(); $open_leads=$dup['open_leads']??array();
+$agent_view=!empty($agent_view); $match_count=count($blocking)+count($warnings)+count($open_leads);
+$match_note=$match_count.' possible match'.($match_count===1?'':'es').' &mdash; a reviewer will check.';
 ?>
 <div class="main-content">
 <div class="page-header"><h2 class="header-title">Review <?= $esc($lead->reference) ?> <span class="badge badge-secondary"><?= $esc($status_label) ?></span></h2>
@@ -66,12 +68,14 @@ $blocking=$dup['blocking']??array(); $warnings=$dup['warnings']??array(); $open_
 <?php if(!$existing): ?>
 <div class="card"><div class="card-body"><h5>Duplicate check</h5>
 <?php if(!$blocking&&!$warnings&&!$open_leads): ?><p class="text-muted">No matching customers or open leads.</p><?php endif; ?>
+<?php if($agent_view): if($match_count): ?><p><?= $match_note ?></p><?php endif; else: ?>
 <?php foreach(array('Blocking matches (same identity document)'=>$blocking,'Warnings (shared phone or email)'=>$warnings) as $title=>$list): if(!$list) continue; ?>
 <h6><?= $esc($title) ?></h6><ul>
 <?php foreach($list as $m): ?><li><a href="<?= $esc($live($m->customer_type,$m->customer_id)) ?>"><?= $esc($m->name) ?></a> &mdash; matches on <?= $esc($m->match_on) ?> (<?= $esc($m->approval_status) ?>)</li><?php endforeach; ?></ul>
 <?php endforeach; ?>
 <?php if($open_leads): ?><h6>Other open leads</h6><ul>
 <?php foreach($open_leads as $o): ?><li><a href="<?= site_url('Crm_applications/view/'.(int)$o->lead_id) ?>"><?= $esc($o->reference) ?></a> <?= $esc($o->name) ?> &mdash; matches on <?= $esc($o->match_on) ?></li><?php endforeach; ?></ul><?php endif; ?>
+<?php endif; ?>
 </div></div>
 <?php endif; ?>
 
@@ -92,7 +96,9 @@ $blocking=$dup['blocking']??array(); $warnings=$dup['warnings']??array(); $open_
 <?php if($self_captured&&$lead->status==='submitted'): ?><div class="alert alert-warning">You captured this lead, so someone else must approve it.</div><?php endif; ?>
 <?php if($can['approve']): ?>
 <form method="post" action="<?= site_url('Crm_applications/approve/'.(int)$lead->id) ?>" class="m-b-20"><?= $csrf ?>
-<?php if($blocking): ?>
+<?php if($blocking&&$agent_view): ?>
+<div class="alert alert-warning"><?= $match_note ?></div>
+<?php elseif($blocking): ?>
 <div class="alert alert-warning"><strong>This applicant matches an existing customer.</strong> Use the existing customer, or give a reason that this is not the same person.
 <?php foreach($blocking as $m): ?><div class="radio"><?php if($m->approval_status==='Rejected'): ?><em><?= $esc($m->name) ?> is a Rejected customer; reject this lead instead.</em>
 <?php else: ?><label><input type="radio" name="use_existing_customer_id" value="<?= (int)$m->customer_id ?>"> Use existing customer: <?= $esc($m->name) ?> (<?= $esc($m->approval_status) ?>, matches on <?= $esc($m->match_on) ?>)</label><?php endif; ?></div>
