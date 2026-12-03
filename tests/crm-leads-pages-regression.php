@@ -88,9 +88,17 @@ $url=$run(function() use($c,$id){$c->edit($id,'personal');});
 $lead=$m->get($id);
 check_sales($url==="Crm_leads/edit/$id/personal"&&$GLOBALS['flash']['success']==='Draft saved','Save stays on the step with Draft saved');
 check_sales($lead->details->Firstname==='Ann'&&(int)$lead->branch_id===1,'Details and branch saved');
-$GLOBALS['post']=array('account_name'=>array('Ann','',''),'account_number'=>array('123','',''),'bank_name'=>array('ZB','',''),'bank_branch'=>array('4','',''));
+$GLOBALS['post']=array('account_name'=>array('Ann','',''),'account_number'=>array('123','',''),'bank_name'=>array('ZB','',''),'bank_branch'=>array('Lusaka','',''));
 $run(function() use($c,$id){$c->edit($id,'bank');});
-check_sales(count($m->get($id)->bank_details)===1,'Bank rows saved, blank rows skipped');
+check_sales(count($m->get($id)->bank_details)===1&&$m->get($id)->bank_details[0]->bank_branch==='Lusaka','Bank rows saved with province, blank rows skipped');
+$GLOBALS['flash']=array(); $GLOBALS['post']['bank_branch']=array('Narnia','','');
+$run(function() use($c,$id){$c->edit($id,'bank');});
+check_sales(!empty($GLOBALS['flash']['error'])&&$m->get($id)->bank_details[0]->bank_branch==='Lusaka','Unknown bank province refused, nothing written');
+// Upload redirect step is whitelisted.
+$GLOBALS['flash']=array(); $GLOBALS['post']=array('step'=>'../../evil','doc_type'=>'id_front'); $_FILES=array();
+check_sales($run(function() use($c,$id){$c->upload($id);})==='Crm_leads/edit/'.$id.'/kyc','Upload redirect step whitelisted');
+$GLOBALS['post']['step']='bank';
+check_sales($run(function() use($c,$id){$c->upload($id);})==='Crm_leads/edit/'.$id.'/bank','Upload redirect keeps a valid step');
 $GLOBALS['post']=array('loan_product_id'=>'','amount'=>'1000','months'=>'6','interest'=>'5','currency'=>'ZMW','loan_date'=>'2026-12-01','month'=>array('Jan'),'year'=>array('2026'),'credit'=>array('10'),'debit'=>array('5'));
 $url=$run(function() use($c,$id){$c->edit($id,'application');});
 $lead=$m->get($id);
@@ -109,6 +117,16 @@ check_sales($url==='Crm_leads'&&$GLOBALS['flash']['error']==='Lead not found.'&&
 $GLOBALS['method']='post'; $GLOBALS['post']=array('Firstname'=>'Hacked');
 $run(function() use($c,$id){$c->edit($id,'personal');});
 $run(function() use($c,$id){$c->submit($id);});
+$docs_before=$db->count_all('crm_lead_documents'); $leads_before=$db->count_all('crm_leads');
+$tmp=tempnam(sys_get_temp_dir(),'crm'); file_put_contents($tmp,'%PDF-1.4 test');
+$_FILES=array('file'=>array('name'=>'a.pdf','tmp_name'=>$tmp,'error'=>UPLOAD_ERR_OK,'size'=>13));
+$GLOBALS['post']=array('doc_type'=>'id_front','step'=>'kyc'); $GLOBALS['flash']=array();
+$run(function() use($c,$id){$c->upload($id);});
+check_sales($GLOBALS['flash']['error']==='Lead not found.'&&$db->count_all('crm_lead_documents')===$docs_before&&is_file($tmp),'Agent cannot upload to another agent lead');
+$GLOBALS['post']=array('customer_id'=>'1'); $GLOBALS['flash']=array();
+$run(function() use($c){$c->existing('individual');});
+check_sales(!empty($GLOBALS['flash']['error'])&&$db->count_all('crm_leads')===$leads_before&&$db->count_all('crm_loan_applications')===1,'Agent cannot attach another agent customer');
+unlink($tmp); $_FILES=array();
 $GLOBALS['uid']=5; $GLOBALS['agent']=false;
 check_sales($m->get($id)->details->Firstname==='Ann'&&$m->get($id)->status==='draft','Agent cannot save or submit another agent lead');
 

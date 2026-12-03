@@ -14,6 +14,13 @@ class Crm_leads extends CI_Controller
         'entity' => 'Entity', 'address' => 'Address & contacts', 'shareholders' => 'Shareholders',
         'documents' => 'Documents', 'application' => 'Loan application', 'review' => 'Review & submit',
     );
+    // Same list as the live customer forms; bank_branch posts one of these keys.
+    const PROVINCES = array(
+        'Central' => 'Central Province', 'Copperbelt' => 'Copperbelt Province', 'Eastern' => 'Eastern Province',
+        'Luapula' => 'Luapula Province', 'Lusaka' => 'Lusaka Province', 'Muchinga' => 'Muchinga Province',
+        'Northern' => 'Northern Province', 'North-Western' => 'North-Western Province',
+        'Southern' => 'Southern Province', 'Western' => 'Western Province',
+    );
     const EXISTING_STEPS = array('application' => 'Loan application', 'review' => 'Review & submit');
     const DETAIL_STEPS = array('personal', 'contacts', 'employment', 'kin', 'kyc', 'entity', 'address');
     const APPLICATION_FIELDS = array(
@@ -145,7 +152,7 @@ class Crm_leads extends CI_Controller
                 $this->Crm_lead_model->save_details($id, $post, $this->uid());
                 if (array_key_exists('branch_id', $post)) $this->Crm_lead_model->set_branch($id, $post['branch_id'], $this->uid());
             } elseif ($step === 'bank') {
-                $this->Crm_lead_model->save_bank_details($id, $this->rows($post, array('account_name', 'account_number', 'bank_name', 'bank_branch')), $this->uid());
+                $this->Crm_lead_model->save_bank_details($id, $this->bank_rows($post), $this->uid());
             } elseif ($step === 'shareholders') {
                 $this->Crm_lead_model->save_shareholders($id, $this->shareholder_rows($post), $this->uid());
             } elseif ($step === 'application') {
@@ -189,6 +196,15 @@ class Crm_leads extends CI_Controller
         return $rows;
     }
 
+    private function bank_rows(array $post)
+    {
+        $rows = $this->rows($post, array('account_name', 'account_number', 'bank_name', 'bank_branch'));
+        foreach ($rows as $row) {
+            if ($row['bank_branch'] !== '' && !isset(self::PROVINCES[$row['bank_branch']])) throw new Crm_rule_exception('Choose a valid province for every bank account.');
+        }
+        return $rows;
+    }
+
     private function shareholder_rows(array $post)
     {
         $rows = $this->rows($post, array('title', 'first_name', 'last_name', 'gender', 'nationality', 'phone_number', 'email_address', 'full_address', 'idtype', 'idnumber', 'percentage_value'));
@@ -202,8 +218,11 @@ class Crm_leads extends CI_Controller
     public function upload($id = 0)
     {
         if (!$this->is_post()) redirect('Crm_leads');
+        $lead = $this->Crm_lead_model->get((int) $id);
+        $steps = $lead ? $this->steps_for($lead) : array();
         $step = (string) $this->input->post('step', true);
-        $back = 'Crm_leads/edit/' . (int) $id . ($step !== '' ? '/' . $step : '');
+        if (!isset($steps[$step])) $step = $lead && $lead->customer_type === 'business' ? 'documents' : 'kyc';
+        $back = 'Crm_leads/edit/' . (int) $id . '/' . $step;
         try {
             $file = $_FILES['file'] ?? null;
             if (!is_array($file)) throw new Crm_rule_exception('Choose a file to upload.');

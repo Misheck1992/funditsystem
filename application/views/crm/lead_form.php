@@ -20,7 +20,7 @@ $select=function($name,$label,array $options,$col='col-md-4') use($val,$esc,$sta
 $textarea=function($name,$label,$col='col-md-4') use($val,$esc,$star){
     return '<div class="'.$col.'"><div class="form-group"><label class="form-label">'.$esc($label).$star($name).'</label><textarea class="form-control" rows="3" name="'.$name.'" id="'.$name.'">'.$esc($val($name)).'</textarea></div></div>';
 };
-$provinces=array('Central'=>'Central Province','Copperbelt'=>'Copperbelt Province','Eastern'=>'Eastern Province','Luapula'=>'Luapula Province','Lusaka'=>'Lusaka Province','Muchinga'=>'Muchinga Province','Northern'=>'Northern Province','North-Western'=>'North-Western Province','Southern'=>'Southern Province','Western'=>'Western Province');
+$provinces=Crm_leads::PROVINCES;
 $branch_options=array(); foreach($branches as $b) $branch_options[$b->id]=$b->BranchName;
 $ctx=compact('lead','step','steps','documents','application','branches','products','countries','missing','esc','csrf','enums','required','details','existing','nice','val','star','input','select','textarea','provinces','branch_options');
 $has_form=!in_array($step,array('review','documents'),true);

@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS crm_lead_bank_details (
   account_name VARCHAR(50) NULL,
   account_number VARCHAR(50) NULL,
   bank_name VARCHAR(50) NULL,
-  bank_branch INT NULL,
+  bank_branch VARCHAR(50) NULL,
   KEY idx_crm_lead_bank_details_lead (lead_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

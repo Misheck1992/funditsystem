@@ -36,7 +36,7 @@ elseif($step==='bank'):
         .'<div class="col-md-3"><div class="form-group"><label class="form-label">Account Name</label><input class="form-control" name="account_name[]" value="'.$esc($r->account_name).'"></div></div>'
         .'<div class="col-md-3"><div class="form-group"><label class="form-label">Account Number</label><input class="form-control" name="account_number[]" value="'.$esc($r->account_number).'"></div></div>'
         .'<div class="col-md-3"><div class="form-group"><label class="form-label">Bank Name</label><input class="form-control" name="bank_name[]" value="'.$esc($r->bank_name).'"></div></div>'
-        .'<div class="col-md-3"><div class="form-group"><label class="form-label">Bank branch code</label><input type="number" class="form-control" name="bank_branch[]" value="'.$esc($r->bank_branch).'"></div></div></div>';
+        .'<div class="col-md-3"><div class="form-group"><label class="form-label">Province</label><select class="form-control" name="bank_branch[]"><option value="">Select Province</option>'.implode('',array_map(function($code,$name) use($esc,$r){return '<option value="'.$esc($code).'"'.((string)$code===(string)$r->bank_branch?' selected':'').'>'.$esc($name).'</option>';},array_keys($provinces),$provinces)).'</select></div></div></div>';
     echo $card('fa-university','Bank Details',$html.'</div><button type="button" class="btn btn-sm btn-light" id="add-bank-row">Add bank account</button>'
         .'<script>document.getElementById("add-bank-row").onclick=function(){var c=document.getElementById("bank-rows"),n=c.querySelector(".bank-row").cloneNode(true);n.querySelectorAll("input").forEach(function(i){i.value=""});c.appendChild(n)};</script>');
 elseif($step==='kyc'):
