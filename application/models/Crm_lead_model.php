@@ -1,0 +1,315 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+require_once APPPATH . 'libraries/Crm_rule_exception.php';
+
+// Lead staging: create/save/scope/completeness. Nothing here touches live customer tables.
+class Crm_lead_model extends CI_Model
+{
+    const EDITABLE = array('draft', 'sent_back');
+    private $in_tx = false;
+    private $columns = array();
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->config->load('crm');
+    }
+
+    private function uid()
+    {
+        return (int) $this->session->userdata('user_id');
+    }
+
+    private function is_agent()
+    {
+        $this->load->model('Sales_agent_customers_model');
+        return (bool) $this->Sales_agent_customers_model->is_sales_agent();
+    }
+
+    // Runs $work in one transaction (joins an open one). Any failure rolls back and rethrows.
+    private function atomic($work)
+    {
+        if ($this->in_tx) return $work();
+        $this->db->trans_begin();
+        $this->in_tx = true;
+        try {
+            $result = $work();
+            $this->in_tx = false;
+            if ($this->db->trans_status() === false) throw new Crm_rule_exception('The change could not be saved.');
+            $this->db->trans_commit();
+            return $result;
+        } catch (Throwable $e) {
+            $this->in_tx = false;
+            $this->db->trans_rollback();
+            throw $e;
+        }
+    }
+
+    // Single place that records a lead event: crm_lead_events row plus the audit log.
+    private function record_event($lead_id, $action, $actor_id, $from = null, $to = null, $comment = null, $application_id = null)
+    {
+        $lead = $this->db->select('source,reference')->where('id', (int) $lead_id)->get('crm_leads')->row();
+        $types = array('website' => 'website', 'field_app' => 'officer');
+        $now = date('Y-m-d H:i:s');
+        $this->db->insert('crm_lead_events', array(
+            'lead_id' => (int) $lead_id, 'application_id' => $application_id, 'action' => $action,
+            'from_status' => $from, 'to_status' => $to, 'comment' => $comment,
+            'actor_type' => $lead ? ($types[$lead->source] ?? 'staff') : 'staff',
+            'actor_id' => (int) $actor_id, 'created_at' => $now,
+        ));
+        $ok = log_activity(array(
+            'user_id' => (int) $actor_id,
+            'activity' => 'CRM lead ' . ($lead ? $lead->reference : $lead_id) . ': ' . $action,
+            'activity_cate' => 'crm_' . $action,
+            'old_data' => json_encode(array('status' => $from)),
+            'new_data' => json_encode(array('status' => $to, 'comment' => $comment)),
+        ));
+        if ($ok === false) throw new Crm_rule_exception('The action could not be audited, so nothing was saved.');
+    }
+
+    public function next_reference($prefix)
+    {
+        return $this->atomic(function () use ($prefix) {
+            $period = date('ym');
+            $this->db->query('INSERT IGNORE INTO crm_sequences (name, period, `last_value`) VALUES (?, ?, 0)', array($prefix, $period));
+            $row = $this->db->query('SELECT period, `last_value` FROM crm_sequences WHERE name = ? FOR UPDATE', array($prefix))->row();
+            $next = $row->period === $period ? (int) $row->last_value + 1 : 1;
+            $this->db->query('UPDATE crm_sequences SET period = ?, `last_value` = ? WHERE name = ?', array($period, $next, $prefix));
+            return sprintf('%s-%s-%05d', $prefix, $period, $next);
+        });
+    }
+
+    public function can_access($lead)
+    {
+        if (!$this->is_agent()) return true;
+        $uid = $this->uid();
+        return (int) $lead->officer_id === $uid || (int) $lead->created_by === $uid;
+    }
+
+    public function assert_editable($lead)
+    {
+        if (!in_array($lead->status, self::EDITABLE, true)) throw new Crm_rule_exception('This lead can no longer be edited.');
+    }
+
+    private function detail_table($type)
+    {
+        return $type === 'business' ? 'crm_lead_businesses' : 'crm_lead_individuals';
+    }
+
+    private function detail_columns($table)
+    {
+        if (!isset($this->columns[$table])) {
+            $this->columns[$table] = array_values(array_diff($this->db->list_fields($table), array('id', 'lead_id')));
+        }
+        return $this->columns[$table];
+    }
+
+    private function clean($row, $table)
+    {
+        $out = array();
+        foreach ($this->detail_columns($table) as $col) {
+            if (!array_key_exists($col, $row)) continue;
+            $v = is_string($row[$col]) ? trim($row[$col]) : $row[$col];
+            $out[$col] = $v === '' ? null : $v;
+        }
+        return $out;
+    }
+
+    private function find_lead($lead_id)
+    {
+        $lead = $this->db->where('id', (int) $lead_id)->get('crm_leads')->row();
+        if (!$lead || !$this->can_access($lead)) throw new Crm_rule_exception('Lead not found.');
+        return $lead;
+    }
+
+    public function create_lead(array $lead, array $details, $actor_id)
+    {
+        $actor_id = (int) $actor_id;
+        if (!empty($lead['client_ref'])) {
+            $dup = $this->db->select('id')->where('client_ref', $lead['client_ref'])->get('crm_leads')->row();
+            if ($dup) return (int) $dup->id;
+        }
+        $type = $lead['customer_type'] ?? '';
+        if (!in_array($type, array('individual', 'business'), true)) throw new Crm_rule_exception('Invalid customer type.');
+        $kind = $lead['applicant_kind'] ?? 'new';
+        $existing_individual = $existing_corporate = null;
+        if ($kind === 'existing') {
+            $existing_individual = $type === 'individual' ? (int) ($lead['existing_individual_id'] ?? 0) : null;
+            $existing_corporate = $type === 'business' ? (int) ($lead['existing_corporate_id'] ?? 0) : null;
+            $this->assert_customer_visible($type, $type === 'individual' ? $existing_individual : $existing_corporate);
+        }
+        return $this->atomic(function () use ($lead, $details, $actor_id, $type, $kind, $existing_individual, $existing_corporate) {
+            $now = date('Y-m-d H:i:s');
+            $row = array(
+                'reference' => $this->next_reference('LD'),
+                'client_ref' => $lead['client_ref'] ?? null,
+                'customer_type' => $type, 'applicant_kind' => $kind,
+                'existing_individual_id' => $existing_individual, 'existing_corporate_id' => $existing_corporate,
+                'source' => $lead['source'] ?? 'staff', 'status' => 'draft',
+                'branch_id' => $lead['branch_id'] ?? null,
+                'officer_id' => isset($lead['officer_id']) ? (int) $lead['officer_id'] : $actor_id,
+                'created_by' => $actor_id,
+                'linked_lead_id' => $lead['linked_lead_id'] ?? null,
+                'created_at' => $now, 'updated_at' => $now,
+            );
+            foreach (array('latitude', 'longitude', 'captured_at', 'device_id') as $k) {
+                if (isset($lead[$k]) && $lead[$k] !== '') $row[$k] = $lead[$k];
+            }
+            $this->db->insert('crm_leads', $row);
+            $id = (int) $this->db->insert_id();
+            if ($kind !== 'existing') {
+                $table = $this->detail_table($type);
+                $this->db->insert($table, array('lead_id' => $id) + $this->clean($details, $table));
+            }
+            $this->record_event($id, 'created', $actor_id, null, 'draft');
+            $this->refresh_completeness($id);
+            return $id;
+        });
+    }
+
+    private function assert_customer_visible($type, $id)
+    {
+        $table = $type === 'individual' ? 'individual_customers' : 'corporate_customers';
+        if ($id > 0) {
+            if ($this->is_agent()) $this->db->where($table . '.added_by', $this->uid());
+            if ($this->db->where($table . '.id', $id)->get($table)->row()) return;
+        }
+        throw new Crm_rule_exception('The selected existing customer was not found.');
+    }
+
+    public function save_details($lead_id, array $details, $actor_id)
+    {
+        $lead = $this->find_lead($lead_id);
+        $this->assert_editable($lead);
+        if ($lead->applicant_kind === 'existing') throw new Crm_rule_exception('An existing-customer lead has no details of its own.');
+        $this->atomic(function () use ($lead, $details, $actor_id) {
+            $table = $this->detail_table($lead->customer_type);
+            $data = $this->clean($details, $table);
+            if ($this->db->where('lead_id', $lead->id)->count_all_results($table)) {
+                if ($data) $this->db->where('lead_id', $lead->id)->update($table, $data);
+            } else {
+                $this->db->insert($table, array('lead_id' => (int) $lead->id) + $data);
+            }
+            $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => date('Y-m-d H:i:s')));
+            $this->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status);
+            $this->refresh_completeness($lead->id);
+        });
+    }
+
+    private function replace_rows($lead_id, array $rows, $actor_id, $table)
+    {
+        $lead = $this->find_lead($lead_id);
+        $this->assert_editable($lead);
+        $this->atomic(function () use ($lead, $rows, $actor_id, $table) {
+            $this->db->where('lead_id', $lead->id)->delete($table);
+            foreach ($rows as $row) {
+                $this->db->insert($table, array('lead_id' => (int) $lead->id) + $this->clean((array) $row, $table));
+            }
+            $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => date('Y-m-d H:i:s')));
+            $this->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status);
+            $this->refresh_completeness($lead->id);
+        });
+    }
+
+    public function save_shareholders($lead_id, array $rows, $actor_id)
+    {
+        $this->replace_rows($lead_id, $rows, $actor_id, 'crm_lead_shareholders');
+    }
+
+    public function save_bank_details($lead_id, array $rows, $actor_id)
+    {
+        $this->replace_rows($lead_id, $rows, $actor_id, 'crm_lead_bank_details');
+    }
+
+    public function get($lead_id)
+    {
+        $lead = $this->db->where('id', (int) $lead_id)->get('crm_leads')->row();
+        if (!$lead || !$this->can_access($lead)) return null;
+        $lead->details = $this->db->where('lead_id', $lead->id)->get($this->detail_table($lead->customer_type))->row();
+        $lead->shareholders = $this->db->where('lead_id', $lead->id)->order_by('id')->get('crm_lead_shareholders')->result();
+        $lead->bank_details = $this->db->where('lead_id', $lead->id)->order_by('id')->get('crm_lead_bank_details')->result();
+        $lead->documents = $this->db->where('lead_id', $lead->id)->order_by('id')->get('crm_lead_documents')->result();
+        $lead->applications = $this->db->where('lead_id', $lead->id)->order_by('id')->get('crm_loan_applications')->result();
+        foreach ($lead->applications as $app) {
+            $app->statements = $this->db->where('application_id', $app->id)->order_by('id')->get('crm_loan_application_statements')->result();
+        }
+        $lead->events = $this->db->where('lead_id', $lead->id)->order_by('id')->get('crm_lead_events')->result();
+        if ($lead->applicant_kind === 'existing') {
+            $table = $lead->customer_type === 'individual' ? 'individual_customers' : 'corporate_customers';
+            $cid = $lead->customer_type === 'individual' ? $lead->existing_individual_id : $lead->existing_corporate_id;
+            $lead->customer = $this->db->where('id', (int) $cid)->get($table)->row();
+        }
+        return $lead;
+    }
+
+    public function list_leads(array $filters)
+    {
+        $this->db->select("l.*, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', i.Firstname, i.Lastname)), ''), b.EntityName) AS customer_name", false)
+            ->from('crm_leads l')
+            ->join('crm_lead_individuals i', 'i.lead_id = l.id', 'left')
+            ->join('crm_lead_businesses b', 'b.lead_id = l.id', 'left');
+        $status = $filters['status'] ?? '';
+        $this->db->where_in('l.status', in_array($status, self::EDITABLE, true) ? array($status) : self::EDITABLE);
+        foreach (array('customer_type', 'source', 'branch_id', 'officer_id') as $k) {
+            if (isset($filters[$k]) && $filters[$k] !== '') $this->db->where('l.' . $k, $filters[$k]);
+        }
+        if (!empty($filters['date_from'])) $this->db->where('l.created_at >=', $filters['date_from'] . ' 00:00:00');
+        if (!empty($filters['date_to'])) $this->db->where('l.created_at <=', $filters['date_to'] . ' 23:59:59');
+        if ($this->is_agent()) {
+            $uid = $this->uid();
+            $this->db->group_start()->where('l.officer_id', $uid)->or_where('l.created_by', $uid)->group_end();
+        }
+        return $this->db->order_by('l.id', 'DESC')->get()->result();
+    }
+
+    public function refresh_completeness($lead_id)
+    {
+        $lead = $this->get_unscoped($lead_id);
+        $required = $this->config->item('crm_required');
+        $details = $lead->details ?: new stdClass();
+        $missing = array();
+        $total = 0;
+        if ($lead->applicant_kind !== 'existing') {
+            foreach ($required[$lead->customer_type] as $key => $label) {
+                $total++;
+                if (!$this->satisfied($key, $lead, $details)) $missing[$key] = $label;
+            }
+        }
+        $open = array_filter($lead->applications, function ($a) { return in_array($a->status, array('draft', 'sent_back'), true); });
+        if ($lead->applicant_kind === 'existing' || $open) {
+            foreach ($required['application'] as $key => $label) {
+                $total++;
+                $ok = (bool) $open;
+                foreach ($open as $app) if (!isset($app->$key) || trim((string) $app->$key) === '') $ok = false;
+                if (!$ok) $missing[$key] = $label;
+            }
+        }
+        $pct = $total ? (int) floor(($total - count($missing)) * 100 / $total) : 100;
+        $this->db->where('id', (int) $lead_id)->update('crm_leads', array(
+            'completeness' => $pct, 'missing_fields' => json_encode($missing),
+        ));
+        return array('completeness' => $pct, 'missing' => $missing);
+    }
+
+    private function satisfied($key, $lead, $details)
+    {
+        if ($key === 'branch_id') return !empty($lead->branch_id);
+        if (strpos($key, 'doc:') === 0) {
+            foreach ($lead->documents as $d) if ($d->doc_type === substr($key, 4) && !$d->shareholder_id) return true;
+            return false;
+        }
+        if (strpos($key, 'shareholders:') === 0) return count($lead->shareholders) >= (int) substr($key, 13);
+        return isset($details->$key) && trim((string) $details->$key) !== '';
+    }
+
+    // Completeness runs after an authorised write, so it reads the lead without the visibility check.
+    private function get_unscoped($lead_id)
+    {
+        $lead = $this->db->where('id', (int) $lead_id)->get('crm_leads')->row();
+        $lead->details = $this->db->where('lead_id', $lead->id)->get($this->detail_table($lead->customer_type))->row();
+        $lead->shareholders = $this->db->where('lead_id', $lead->id)->get('crm_lead_shareholders')->result();
+        $lead->documents = $this->db->where('lead_id', $lead->id)->get('crm_lead_documents')->result();
+        $lead->applications = $this->db->where('lead_id', $lead->id)->get('crm_loan_applications')->result();
+        return $lead;
+    }
+}
