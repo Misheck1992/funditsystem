@@ -40,7 +40,8 @@ $db->query("INSERT INTO corporate_customers VALUES (1,'Acme Ltd','RC-1','1002003
 $a=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>1),array('Firstname'=>'Ann','IDNumber'=>'123456/10/1'),5);
 $f=$d->find($a);
 check_sales(count($f['blocking'])===1&&count($f['warnings'])===0&&$f['blocking'][0]->customer_id===1&&$f['blocking'][0]->customer_type==='individual'&&$f['blocking'][0]->match_on==='IDNumber'&&$f['blocking'][0]->approval_status==='APPROVED','ID match gives one blocking, customer id reported');
-check_sales($db->where('id',$a)->get('crm_leads')->row()->duplicate_flags===null,'create_lead does not store flags');
+$flags=json_decode($db->where('id',$a)->get('crm_leads')->row()->duplicate_flags,true);
+check_sales(count($flags['blocking'])===1&&$flags['blocking'][0]['customer_id']===1,'create_lead with a duplicate ID stores a blocking flag');
 $m->save_details($a,array('IDNumber'=>'999999999'),5);
 $flags=json_decode($db->where('id',$a)->get('crm_leads')->row()->duplicate_flags,true);
 check_sales(count($flags['blocking'])===0,'save_details refreshes flags');
@@ -62,12 +63,20 @@ check_sales(!$f['blocking']&&!$f['warnings']&&!$f['open_leads'],'Short phone and
 $b=$m->create_lead(array('customer_type'=>'business','source'=>'staff'),array('EntityName'=>'Acme 2','TaxIdentificationNumber'=>'1002-003-004'),5);
 $f=$d->find($b);
 check_sales(count($f['blocking'])===1&&$f['blocking'][0]->customer_type==='business'&&$f['blocking'][0]->match_on==='TaxIdentificationNumber'&&$f['blocking'][0]->customer_id===1,'Business TIN blocks');
-$db->where('lead_id',$b)->update('crm_lead_businesses',array('TaxIdentificationNumber'=>null,'RegistrationNumber'=>'rc 1'));
-$db->where('lead_id',$b)->update('crm_lead_businesses',array('RegistrationNumber'=>'rc-1'));
+$db->where('lead_id',$b)->update('crm_lead_businesses',array('TaxIdentificationNumber'=>null,'RegistrationNumber'=>'rc-1'));
 check_sales(count($d->find($b)['blocking'])===0,'Too-short registration number never matches');
 $db->where('lead_id',$b)->update('crm_lead_businesses',array('RegistrationNumber'=>'rc-1','phone_number'=>'+260211555666'));
 $f=$d->find($b);
 check_sales(count($f['blocking'])===0&&count($f['warnings'])===1&&$f['warnings'][0]->customer_type==='business','Business phone warns');
+
+// email: case and whitespace insensitive, through the real query builder
+$em=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('Firstname'=>'Em','EmailAddress'=>'  ANN@X.com '),5);
+$f=$d->find($em);
+check_sales(count($f['blocking'])===0&&count($f['warnings'])===1&&$f['warnings'][0]->customer_id===1&&$f['warnings'][0]->match_on==='email','Individual email warns despite case and whitespace');
+$db->query("UPDATE corporate_customers SET contact_email='  Info@ACME.com  ' WHERE id=1");
+$eb=$m->create_lead(array('customer_type'=>'business','source'=>'staff'),array('EntityName'=>'Mail Co','contact_email'=>' info@acme.COM'),5);
+$f=$d->find($eb);
+check_sales(count($f['blocking'])===0&&count($f['warnings'])===1&&$f['warnings'][0]->customer_type==='business'&&$f['warnings'][0]->match_on==='email','Business email warns despite case and whitespace');
 
 // open leads
 $o=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('Firstname'=>'Dup','Lastname'=>'Lead','IDNumber'=>'123456101'),5);

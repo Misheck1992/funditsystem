@@ -159,6 +159,10 @@ class Crm_lead_model extends CI_Model
             }
             $this->record_event($id, 'created', $actor_id, null, 'draft');
             $this->refresh_completeness($id);
+            if ($kind !== 'existing' && $details) {
+                $this->load->model('Crm_duplicates_model');
+                $this->Crm_duplicates_model->refresh($id);
+            }
             return $id;
         });
     }
