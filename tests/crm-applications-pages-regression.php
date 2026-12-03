@@ -98,6 +98,13 @@ $test_ci->Crm_workflow_model->throw=new Crm_rule_exception('A reason is required
 check_sales($run(function() use($c,$lid){$c->reject($lid);})==='Crm_applications/view/'.$lid&&$GLOBALS['flash']['error']!=='','Rule refusal on reject returns to the review screen');
 $test_ci->Crm_workflow_model->throw=null;
 
+// Unexpected errors in the actions become a generic message on the review screen.
+foreach (array('approve'=>$test_ci->Crm_approval_model,'send_back'=>$test_ci->Crm_workflow_model,'reject'=>$test_ci->Crm_workflow_model,'delete'=>$test_ci->Crm_workflow_model) as $act=>$model) {
+    $model->throw=new Error('Deadlock found when trying to get lock'); $GLOBALS['flash']=array(); $GLOBALS['post']=array('comment'=>'c','reason'=>'r');
+    $url=$run(function() use($c,$act,$lid){$c->$act($lid);});
+    $model->throw=null;
+    check_sales($url==='Crm_applications/view/'.$lid&&$GLOBALS['flash']['error']==='Something went wrong; nothing was changed.',"Unexpected error on $act shows the generic message");
+}
 // Index: tabs, counts, default tab, All merges.
 $test_ci->load=new class {public $r; public function helper($n) {} public function model($n) {} public function view($v,$d=array()) {$GLOBALS['views'][]=array($v,$d);}};
 $GLOBALS['views']=array(); $GLOBALS['get']=array();

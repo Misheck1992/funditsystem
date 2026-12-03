@@ -153,9 +153,16 @@ class Crm_applications extends CI_Controller
         return $lead;
     }
 
-    private function refuse(Crm_rule_exception $e, $id)
+    // A rule refusal shows its own message; anything else (a database error under mysqli exceptions,
+    // a PHP Error) is logged and shown as one generic message. Each action is one transaction.
+    private function refuse(Throwable $e, $id, $action = '')
     {
-        $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+        if ($e instanceof Crm_rule_exception) {
+            $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+        } else {
+            log_message('error', 'CRM applications ' . $action . ' failed for lead ' . (int) $id . ': ' . get_class($e) . ': ' . $e->getMessage());
+            $this->session->set_flashdata('error', crm_flash_text('Something went wrong; nothing was changed.'));
+        }
         redirect('Crm_applications/view/' . (int) $id);
     }
 
@@ -167,8 +174,8 @@ class Crm_applications extends CI_Controller
                 'use_existing_customer_id' => $this->input->post('use_existing_customer_id', true),
                 'override_reason' => $this->input->post('override_reason', true),
             ));
-        } catch (Crm_rule_exception $e) {
-            $this->refuse($e, $lead->id);
+        } catch (Throwable $e) {
+            $this->refuse($e, $lead->id, 'approve');
         }
         $this->session->set_flashdata('success', crm_flash_text($this->approved_message($done)));
         redirect('Crm_applications');
@@ -193,8 +200,8 @@ class Crm_applications extends CI_Controller
         $lead = $this->action_lead('send_back', $id);
         try {
             $this->Crm_workflow_model->send_back((int) $lead->id, (string) $this->input->post('comment', true), $this->uid());
-        } catch (Crm_rule_exception $e) {
-            $this->refuse($e, $lead->id);
+        } catch (Throwable $e) {
+            $this->refuse($e, $lead->id, 'send_back');
         }
         $this->session->set_flashdata('success', crm_flash_text('Lead ' . $lead->reference . ' sent back to the capturer.'));
         redirect('Crm_applications');
@@ -205,8 +212,8 @@ class Crm_applications extends CI_Controller
         $lead = $this->action_lead('reject', $id);
         try {
             $this->Crm_workflow_model->reject((int) $lead->id, (string) $this->input->post('reason', true), $this->uid(), (bool) $this->input->post('unlink_confirmed'));
-        } catch (Crm_rule_exception $e) {
-            $this->refuse($e, $lead->id);
+        } catch (Throwable $e) {
+            $this->refuse($e, $lead->id, 'reject');
         }
         $this->session->set_flashdata('success', crm_flash_text('Lead ' . $lead->reference . ' rejected.'));
         redirect('Crm_applications');
@@ -217,8 +224,8 @@ class Crm_applications extends CI_Controller
         $lead = $this->action_lead('delete', $id);
         try {
             $this->Crm_workflow_model->delete((int) $lead->id, (string) $this->input->post('reason', true), $this->uid(), (bool) $this->input->post('unlink_confirmed'));
-        } catch (Crm_rule_exception $e) {
-            $this->refuse($e, $lead->id);
+        } catch (Throwable $e) {
+            $this->refuse($e, $lead->id, 'delete');
         }
         $this->session->set_flashdata('success', crm_flash_text('Lead ' . $lead->reference . ' deleted.'));
         redirect('Crm_applications');

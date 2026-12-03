@@ -176,6 +176,28 @@ $GLOBALS['method']='get';
 check_sales($run(function() use($c,$xl){$c->delete_application($xl);})==='Crm_leads','Delete application refuses GET');
 $GLOBALS['method']='post';
 
+// Unexpected errors (e.g. mysqli exceptions) in POST handlers become a generic message, not an error page.
+$boom=new class {public $real; public function __call($n,$args) {if($n==='get') return $this->real->get(...$args); throw new Error('Lost connection to MySQL');}};
+$boom->real=$m;
+$saved=array('Crm_lead_model'=>$test_ci->Crm_lead_model,'Crm_application_model'=>$test_ci->Crm_application_model,'Crm_document_model'=>$test_ci->Crm_document_model,'Crm_workflow_model'=>$test_ci->Crm_workflow_model);
+$generic='Something went wrong; nothing was changed.';
+$GLOBALS['method']='post'; $GLOBALS['get']=array();
+$tmpu=tempnam(sys_get_temp_dir(),'crm'); file_put_contents($tmpu,'%PDF-1.4 test');
+$_FILES=array('file'=>array('name'=>'a.pdf','tmp_name'=>$tmpu,'error'=>UPLOAD_ERR_OK,'size'=>13));
+foreach (array(
+    'create'=>array('Crm_lead_model',function() use($c){$c->create('individual');},'Crm_leads'),
+    'save step'=>array('Crm_lead_model',function() use($c,$id){$c->edit($id,'personal');},"Crm_leads/edit/$id/personal"),
+    'upload'=>array('Crm_document_model',function() use($c,$id){$c->upload($id);},"Crm_leads/edit/$id/kyc"),
+    'submit'=>array('Crm_workflow_model',function() use($c,$id){$c->submit($id);},"Crm_leads/edit/$id/review"),
+    'existing'=>array('Crm_application_model',function() use($c){$c->existing('individual');},'Crm_leads/existing/individual'),
+    'delete application'=>array('Crm_application_model',function() use($c,$id){$c->delete_application($id);},"Crm_leads/edit/$id/application?app=0"),
+) as $label=>$case) {
+    $test_ci->{$case[0]}=$boom; $GLOBALS['flash']=array(); $GLOBALS['post']=array('Firstname'=>'X','doc_type'=>'id_front','step'=>'kyc','customer_id'=>'1','application_id'=>'1');
+    $url=$run($case[1]);
+    $test_ci->{$case[0]}=$saved[$case[0]];
+    check_sales($url===$case[2]&&($GLOBALS['flash']['error']??'')===$generic,"Unexpected error on $label shows the generic message");
+}
+unlink($tmpu); $_FILES=array();
 // Index offers Review / delete only to users who may view and delete applications.
 $GLOBALS['method']='get'; $GLOBALS['views']=array(); $GLOBALS['get']=array(); $GLOBALS['asked']=array();
 $db->query('CREATE TEMPORARY TABLE employees (id INT PRIMARY KEY,Firstname VARCHAR(50),Lastname VARCHAR(50))');

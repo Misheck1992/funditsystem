@@ -62,6 +62,14 @@ class Crm_leads extends CI_Controller
         return $row ? (int) $row->id : '';
     }
 
+    // Anything other than a rule refusal (a database error under mysqli exceptions, a PHP Error) is logged
+    // and shown as one generic message. Every write runs in one transaction, so nothing was saved.
+    private function unexpected(Throwable $e, $action)
+    {
+        log_message('error', 'CRM leads ' . $action . ' failed: ' . get_class($e) . ': ' . $e->getMessage());
+        $this->session->set_flashdata('error', crm_flash_text('Something went wrong; nothing was changed.'));
+    }
+
     private function page($view, array $data)
     {
         $this->load->view('admin/header', array('toggles' => $this->menu_toggle()));
@@ -102,6 +110,9 @@ class Crm_leads extends CI_Controller
             $id = $this->Crm_lead_model->create_lead(array('customer_type' => $type, 'source' => 'staff'), array(), $this->uid());
         } catch (Crm_rule_exception $e) {
             $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+            redirect('Crm_leads');
+        } catch (Throwable $e) {
+            $this->unexpected($e, 'create');
             redirect('Crm_leads');
         }
         redirect('Crm_leads/edit/' . (int) $id . '/' . ($type === 'business' ? 'entity' : 'personal'));
@@ -150,10 +161,14 @@ class Crm_leads extends CI_Controller
         $id = (int) $lead->id;
         $post = $this->input->post(null, true) ?: array();
         $back = 'Crm_leads/edit/' . $id . '/' . $step;
+        if (!in_array($step, array_merge(self::DETAIL_STEPS, array('bank', 'shareholders', 'application')), true)) redirect($back);
         try {
             if (in_array($step, self::DETAIL_STEPS, true)) {
-                $this->Crm_lead_model->save_details($id, $post, $this->uid());
-                if (array_key_exists('branch_id', $post)) $this->Crm_lead_model->set_branch($id, $post['branch_id'], $this->uid());
+                // Details and branch are one save: both or neither.
+                $this->Crm_lead_model->atomic(function () use ($id, $post) {
+                    $this->Crm_lead_model->save_details($id, $post, $this->uid());
+                    if (array_key_exists('branch_id', $post)) $this->Crm_lead_model->set_branch($id, $post['branch_id'], $this->uid());
+                });
             } elseif ($step === 'bank') {
                 $this->Crm_lead_model->save_bank_details($id, $this->bank_rows($post), $this->uid());
             } elseif ($step === 'shareholders') {
@@ -161,12 +176,12 @@ class Crm_leads extends CI_Controller
             } elseif ($step === 'application') {
                 $app_id = $this->save_application($lead, $post);
                 $back .= '?app=' . $app_id;
-            } else {
-                redirect($back);
             }
             $this->session->set_flashdata('success', crm_flash_text('Draft saved'));
         } catch (Crm_rule_exception $e) {
             $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+        } catch (Throwable $e) {
+            $this->unexpected($e, 'save ' . $step);
         }
         redirect($back);
     }
@@ -175,9 +190,12 @@ class Crm_leads extends CI_Controller
     {
         $data = array_intersect_key($post, array_flip(self::APPLICATION_FIELDS));
         $application_id = (int) ($post['application_id'] ?? 0);
-        $app_id = (int) $this->Crm_application_model->save_application($lead->id, $data, $application_id ?: null, $this->uid());
-        $this->Crm_application_model->save_statements($app_id, $this->rows($post, array('month', 'year', 'credit', 'debit')), $this->uid());
-        return $app_id;
+        // Application and its statements are one save: both or neither.
+        return $this->Crm_lead_model->atomic(function () use ($lead, $data, $application_id, $post) {
+            $app_id = (int) $this->Crm_application_model->save_application($lead->id, $data, $application_id ?: null, $this->uid());
+            $this->Crm_application_model->save_statements($app_id, $this->rows($post, array('month', 'year', 'credit', 'debit')), $this->uid());
+            return $app_id;
+        });
     }
 
     // Turns parallel array fields (name[]) into row arrays and drops rows with every field blank.
@@ -241,6 +259,8 @@ class Crm_leads extends CI_Controller
             $this->session->set_flashdata('success', crm_flash_text('Document uploaded'));
         } catch (Crm_rule_exception $e) {
             $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+        } catch (Throwable $e) {
+            $this->unexpected($e, 'upload');
         }
         redirect($back);
     }
@@ -254,6 +274,9 @@ class Crm_leads extends CI_Controller
         } catch (Crm_rule_exception $e) {
             $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
             if (!empty($e->details['missing'])) $this->session->set_flashdata('crm_missing', $e->details['missing']);
+            redirect($back);
+        } catch (Throwable $e) {
+            $this->unexpected($e, 'submit');
             redirect($back);
         }
         $this->session->set_flashdata('success', crm_flash_text('Lead submitted for review.'));
@@ -269,6 +292,8 @@ class Crm_leads extends CI_Controller
             $this->session->set_flashdata('success', crm_flash_text('Application deleted'));
         } catch (Crm_rule_exception $e) {
             $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+        } catch (Throwable $e) {
+            $this->unexpected($e, 'delete application');
         }
         redirect('Crm_leads/edit/' . (int) $id . '/application?app=0');
     }
@@ -285,6 +310,9 @@ class Crm_leads extends CI_Controller
                     $type, (int) $this->input->post('customer_id'), array('source' => 'staff'), $this->uid());
             } catch (Crm_rule_exception $e) {
                 $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+                redirect('Crm_leads/existing/' . $kind);
+            } catch (Throwable $e) {
+                $this->unexpected($e, 'existing customer');
                 redirect('Crm_leads/existing/' . $kind);
             }
             redirect('Crm_leads/edit/' . (int) $lead_id . '/application?app=0');
