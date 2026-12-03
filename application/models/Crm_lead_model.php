@@ -189,6 +189,9 @@ class Crm_lead_model extends CI_Model
             $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => date('Y-m-d H:i:s')));
             $this->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status);
             $this->refresh_completeness($lead->id);
+            // Lazy load: keeps the duplicates model out of this model's constructor.
+            $this->load->model('Crm_duplicates_model');
+            $this->Crm_duplicates_model->refresh($lead->id);
         });
     }
 

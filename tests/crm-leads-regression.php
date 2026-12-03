@@ -2,15 +2,17 @@
 ob_start(); require __DIR__.'/fixed-deposit-number-regression.php'; ob_end_clean();
 require APPPATH.'libraries/Crm_rule_exception.php';
 require APPPATH.'models/Crm_lead_model.php';
+require APPPATH.'models/Crm_duplicates_model.php';
 $sql=file_get_contents(dirname(__DIR__).'/database/crm_gateway.sql');
 $sql=preg_replace('/CREATE TABLE IF NOT EXISTS/','CREATE TEMPORARY TABLE',$sql);
 foreach(preg_split('/;\s*\n/',$sql) as $chunk) {
     $code=trim(preg_replace('/^\s*--.*$/m','',$chunk));
     if(strpos($code,'CREATE TEMPORARY TABLE')===0) $db->query($code);
 }
-$db->query('CREATE TEMPORARY TABLE individual_customers (id INT PRIMARY KEY,Firstname VARCHAR(50),Lastname VARCHAR(50),PhoneNumber VARCHAR(30),approval_status VARCHAR(20),added_by INT)');
-$db->query("INSERT INTO individual_customers VALUES (1,'Test','Customer','099','APPROVED',5)");
-$db->query('CREATE TEMPORARY TABLE corporate_customers (id INT PRIMARY KEY,EntityName VARCHAR(100),approval_status VARCHAR(20),added_by INT)');
+$db->query('CREATE TEMPORARY TABLE individual_customers (id INT PRIMARY KEY,ClientId INT,Firstname VARCHAR(50),Middlename VARCHAR(50),Lastname VARCHAR(50),PhoneNumber VARCHAR(30),EmailAddress VARCHAR(100),approval_status VARCHAR(20),added_by INT)');
+$db->query("INSERT INTO individual_customers VALUES (1,501,'Test','','Customer','099','','APPROVED',5)");
+$db->query('CREATE TEMPORARY TABLE proofofidentity (id INT AUTO_INCREMENT PRIMARY KEY,IDType VARCHAR(30),IDNumber VARCHAR(40),ClientId INT)');
+$db->query('CREATE TEMPORARY TABLE corporate_customers (id INT PRIMARY KEY,EntityName VARCHAR(100),RegistrationNumber VARCHAR(100),TaxIdentificationNumber VARCHAR(100),phone_number VARCHAR(30),contact_email VARCHAR(100),approval_status VARCHAR(20),added_by INT)');
 $db->query('CREATE TEMPORARY TABLE activity_logger (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,activity TEXT,activity_cate VARCHAR(50),old_data TEXT,new_data TEXT)');
 $GLOBALS['uid']=5; $GLOBALS['agent']=false; $GLOBALS['audit_fail']=false;
 function log_activity($data) {
@@ -30,7 +32,7 @@ $test_ci->config=new class {
 $test_ci->load=new class {public function helper($n) {} public function model($n) {}};
 $m=new Crm_lead_model();
 require APPPATH.'models/Crm_workflow_model.php';
-$test_ci->Crm_lead_model=$m; $test_ci->Crm_workflow_model=new Crm_workflow_model(); $test_ci->Crm_workflow_model->Crm_lead_model=$m;
+$test_ci->Crm_duplicates_model=new Crm_duplicates_model(); $test_ci->Crm_lead_model=$m; $test_ci->Crm_workflow_model=new Crm_workflow_model(); $test_ci->Crm_workflow_model->Crm_lead_model=$m;
 $ym=date('ym');
 check_sales($m->next_reference('LD')==="LD-$ym-00001"&&$m->next_reference('LD')==="LD-$ym-00002",'References increment');
 $db->query("UPDATE crm_sequences SET period='0001'");
