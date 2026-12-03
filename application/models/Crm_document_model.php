@@ -26,7 +26,7 @@ class Crm_document_model extends CI_Model
         return move_uploaded_file($tmp, $dest);
     }
 
-    private function uploads_dir()
+    protected function uploads_dir()
     {
         $root = defined('FCPATH') ? FCPATH : dirname(APPPATH) . '/';
         return rtrim(str_replace(chr(92), '/', $root), '/') . '/uploads/';
