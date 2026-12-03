@@ -1,0 +1,177 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+require_once APPPATH . 'libraries/Crm_rule_exception.php';
+
+// Loan applications staged on a lead. Nothing here touches the live loan tables.
+class Crm_application_model extends CI_Model
+{
+    const FIELDS = array(
+        'loan_product_id', 'amount', 'months', 'interest', 'currency', 'loan_date', 'narration',
+        'processing_fee', 'off_taker', 'previous_facilities', 'past_loans_comment', 'security_notes',
+        'bank_statement_notes', 'about_transaction', 'risk_analysis',
+    );
+    const STATUSES = array('submitted', 'approved', 'rejected', 'sent_back');
+    const OPEN = array('draft', 'submitted', 'sent_back');
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->load->model('Crm_lead_model');
+    }
+
+    private function editable_lead($lead_id)
+    {
+        $lead = $this->Crm_lead_model->get($lead_id);
+        if (!$lead) throw new Crm_rule_exception('Lead not found.');
+        $this->Crm_lead_model->assert_editable($lead);
+        return $lead;
+    }
+
+    // Same limit checks (and comparisons) as Api::apply_loan; a missing limit counts as 0 there too.
+    private function assert_within_product($values)
+    {
+        if (empty($values['loan_product_id'])) return;
+        $product = $this->db->where('id', (int) $values['loan_product_id'])->get('loan_products')->row();
+        if (!$product) throw new Crm_rule_exception('Loan product not found.');
+        if (isset($values['amount']) && $values['amount'] !== '') {
+            $amount = (float) $values['amount'];
+            if ($amount < (float) $product->minimum_principal || $amount > (float) $product->maximum_principal) {
+                throw new Crm_rule_exception('Amount must be between ' . number_format((float) $product->minimum_principal, 2) . ' and ' . number_format((float) $product->maximum_principal, 2));
+            }
+        }
+        if (isset($values['interest']) && $values['interest'] !== '') {
+            $interest = (float) $values['interest'];
+            if ($interest < (float) $product->interest_min || $interest > (float) $product->interest_max) {
+                throw new Crm_rule_exception('Interest must be between ' . $product->interest_min . '% and ' . $product->interest_max . '%');
+            }
+        }
+    }
+
+    public function save_application($lead_id, array $data, $application_id, $actor_id)
+    {
+        $actor_id = (int) $actor_id;
+        $lead = $this->editable_lead($lead_id);
+        $clean = array();
+        foreach (self::FIELDS as $f) {
+            if (!array_key_exists($f, $data)) continue;
+            $v = is_string($data[$f]) ? trim($data[$f]) : $data[$f];
+            $clean[$f] = $v === '' ? null : $v;
+        }
+        $client_ref = isset($data['client_ref']) && $data['client_ref'] !== '' ? (string) $data['client_ref'] : null;
+        $existing = null;
+        if ($application_id) {
+            $existing = $this->db->where('id', (int) $application_id)->where('lead_id', (int) $lead->id)->get('crm_loan_applications')->row();
+            if (!$existing) throw new Crm_rule_exception('Application not found.');
+            if (!in_array($existing->status, Crm_lead_model::EDITABLE, true)) throw new Crm_rule_exception('This application can no longer be edited.');
+        } elseif ($client_ref !== null) {
+            $dup = $this->db->where('client_ref', $client_ref)->get('crm_loan_applications')->row();
+            if ($dup) {
+                if ((int) $dup->lead_id !== (int) $lead->id) throw new Crm_rule_exception('That client reference is already used.');
+                return (int) $dup->id;
+            }
+        }
+        $this->assert_within_product($clean + ($existing ? (array) $existing : array()));
+        return $this->Crm_lead_model->atomic(function () use ($lead, $clean, $existing, $client_ref, $actor_id) {
+            $now = date('Y-m-d H:i:s');
+            if ($existing) {
+                $id = (int) $existing->id;
+                $this->db->where('id', $id)->update('crm_loan_applications', $clean + array('updated_at' => $now));
+            } else {
+                $this->db->insert('crm_loan_applications', $clean + array(
+                    'lead_id' => (int) $lead->id, 'reference' => $this->Crm_lead_model->next_reference('LA'),
+                    'client_ref' => $client_ref, 'status' => 'draft', 'created_at' => $now, 'updated_at' => $now,
+                ));
+                $id = (int) $this->db->insert_id();
+            }
+            $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => $now));
+            $this->Crm_lead_model->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status, null, $id);
+            $this->Crm_lead_model->refresh_completeness($lead->id);
+            return $id;
+        });
+    }
+
+    public function save_statements($application_id, array $rows, $actor_id)
+    {
+        $app = $this->db->where('id', (int) $application_id)->get('crm_loan_applications')->row();
+        if (!$app) throw new Crm_rule_exception('Application not found.');
+        $lead = $this->editable_lead($app->lead_id);
+        $this->Crm_lead_model->atomic(function () use ($app, $lead, $rows, $actor_id) {
+            $this->db->where('application_id', (int) $app->id)->delete('crm_loan_application_statements');
+            foreach ($rows as $r) {
+                $r = (array) $r;
+                $row = array('application_id' => (int) $app->id);
+                foreach (array('month', 'year', 'credit', 'debit') as $k) {
+                    $v = isset($r[$k]) && is_string($r[$k]) ? trim($r[$k]) : ($r[$k] ?? null);
+                    $row[$k] = $v === '' ? null : $v;
+                }
+                $this->db->insert('crm_loan_application_statements', $row);
+            }
+            $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => date('Y-m-d H:i:s')));
+            $this->Crm_lead_model->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status, null, (int) $app->id);
+            $this->Crm_lead_model->refresh_completeness($lead->id);
+        });
+    }
+
+    // Shared by list and counts: lead join, display name, scope and every filter except status.
+    private function base_query($select, array $filters)
+    {
+        $this->db->from('crm_loan_applications a')->join('crm_leads l', 'l.id = a.lead_id');
+        $this->db->select(str_replace('{name}', $this->Crm_lead_model->join_names('l'), $select), false);
+        foreach (array('customer_type', 'source', 'branch_id', 'officer_id') as $k) {
+            if (isset($filters[$k]) && $filters[$k] !== '') $this->db->where('l.' . $k, $filters[$k]);
+        }
+        if (isset($filters['loan_product_id']) && $filters['loan_product_id'] !== '') $this->db->where('a.loan_product_id', $filters['loan_product_id']);
+        if (!empty($filters['date_from'])) $this->db->where('a.created_at >=', $filters['date_from'] . ' 00:00:00');
+        if (!empty($filters['date_to'])) $this->db->where('a.created_at <=', $filters['date_to'] . ' 23:59:59');
+        $this->load->model('Sales_agent_customers_model');
+        if ($this->Sales_agent_customers_model->is_sales_agent()) {
+            $uid = (int) $this->session->userdata('user_id');
+            $this->db->group_start()->where('l.officer_id', $uid)->or_where('l.created_by', $uid)->group_end();
+        }
+    }
+
+    public function list_applications(array $filters)
+    {
+        $status = $filters['status'] ?? '';
+        $this->base_query('a.*, l.reference AS lead_reference, l.customer_type, l.source, l.branch_id, l.officer_id, l.applicant_kind, l.completeness, l.duplicate_flags, {name} AS customer_name', $filters);
+        $this->db->where('a.status', in_array($status, self::STATUSES, true) ? $status : 'submitted');
+        $rows = $this->db->order_by('a.id', 'DESC')->get()->result();
+        foreach ($rows as $r) {
+            $flags = $r->duplicate_flags !== null ? json_decode($r->duplicate_flags, true) : null;
+            $r->duplicate_flag = !empty($flags);
+        }
+        return $rows;
+    }
+
+    public function counts_by_status(array $filters)
+    {
+        $this->base_query('a.status AS st, COUNT(*) AS n', $filters);
+        $found = $this->db->where_in('a.status', self::STATUSES)->group_by('a.status')->get()->result();
+        $counts = array_fill_keys(self::STATUSES, 0);
+        foreach ($found as $r) $counts[$r->st] = (int) $r->n;
+        $counts['all'] = array_sum($counts);
+        return $counts;
+    }
+
+    public function attach_for_existing_customer($customer_type, $customer_id, array $data, array $lead, $actor_id)
+    {
+        $customer_id = (int) $customer_id;
+        $col = $customer_type === 'business' ? 'existing_corporate_id' : 'existing_individual_id';
+        return $this->Crm_lead_model->atomic(function () use ($customer_type, $customer_id, $col, $data, $lead, $actor_id) {
+            $open = $this->db->where('applicant_kind', 'existing')->where($col, $customer_id)
+                ->where_in('status', self::OPEN)->order_by('id')->get('crm_leads')->result();
+            $lead_id = null;
+            foreach ($open as $cand) {
+                if ($this->Crm_lead_model->can_access($cand)) { $lead_id = (int) $cand->id; break; }
+            }
+            if ($lead_id === null) {
+                $lead_id = $this->Crm_lead_model->create_lead(array(
+                    'customer_type' => $customer_type === 'business' ? 'business' : 'individual',
+                    'applicant_kind' => 'existing', $col => $customer_id,
+                ) + $lead, array(), $actor_id);
+            }
+            $this->save_application($lead_id, $data, null, $actor_id);
+            return $lead_id;
+        });
+    }
+}

@@ -10,6 +10,7 @@ foreach(preg_split('/;\s*\n/',$sql) as $chunk) {
 }
 $db->query('CREATE TEMPORARY TABLE individual_customers (id INT PRIMARY KEY,Firstname VARCHAR(50),Lastname VARCHAR(50),PhoneNumber VARCHAR(30),approval_status VARCHAR(20),added_by INT)');
 $db->query("INSERT INTO individual_customers VALUES (1,'Test','Customer','099','APPROVED',5)");
+$db->query('CREATE TEMPORARY TABLE corporate_customers (id INT PRIMARY KEY,EntityName VARCHAR(100),approval_status VARCHAR(20),added_by INT)');
 $db->query('CREATE TEMPORARY TABLE activity_logger (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,activity TEXT,activity_cate VARCHAR(50),old_data TEXT,new_data TEXT)');
 $GLOBALS['uid']=5; $GLOBALS['agent']=false; $GLOBALS['audit_fail']=false;
 function log_activity($data) {

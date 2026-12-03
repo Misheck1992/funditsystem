@@ -242,12 +242,21 @@ class Crm_lead_model extends CI_Model
         return $lead;
     }
 
+    // Joins the name sources onto a query on crm_leads and returns the display-name SQL:
+    // staged details for new leads, the live customer row for existing leads.
+    public function join_names($alias = 'l')
+    {
+        $this->db->join('crm_lead_individuals ci', "ci.lead_id = $alias.id", 'left')
+            ->join('crm_lead_businesses cb', "cb.lead_id = $alias.id", 'left')
+            ->join('individual_customers li', "$alias.applicant_kind = 'existing' AND li.id = $alias.existing_individual_id", 'left')
+            ->join('corporate_customers lc', "$alias.applicant_kind = 'existing' AND lc.id = $alias.existing_corporate_id", 'left');
+        return "COALESCE(NULLIF(TRIM(CONCAT_WS(' ', ci.Firstname, ci.Lastname)), ''), cb.EntityName, "
+            . "NULLIF(TRIM(CONCAT_WS(' ', li.Firstname, li.Lastname)), ''), lc.EntityName)";
+    }
+
     public function list_leads(array $filters)
     {
-        $this->db->select("l.*, COALESCE(NULLIF(TRIM(CONCAT_WS(' ', i.Firstname, i.Lastname)), ''), b.EntityName) AS customer_name", false)
-            ->from('crm_leads l')
-            ->join('crm_lead_individuals i', 'i.lead_id = l.id', 'left')
-            ->join('crm_lead_businesses b', 'b.lead_id = l.id', 'left');
+        $this->db->select('l.*, ' . $this->join_names('l') . ' AS customer_name', false)->from('crm_leads l');
         $status = $filters['status'] ?? '';
         $this->db->where_in('l.status', in_array($status, self::EDITABLE, true) ? array($status) : self::EDITABLE);
         foreach (array('customer_type', 'source', 'branch_id', 'officer_id') as $k) {
