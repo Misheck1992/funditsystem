@@ -136,11 +136,10 @@ CREATE TABLE IF NOT EXISTS crm_lead_shareholders (
 CREATE TABLE IF NOT EXISTS crm_lead_bank_details (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   lead_id INT UNSIGNED NOT NULL,
-  bank_name VARCHAR(150) NULL,
-  branch_name VARCHAR(150) NULL,
-  account_name VARCHAR(150) NULL,
+  account_name VARCHAR(50) NULL,
   account_number VARCHAR(50) NULL,
-  account_type VARCHAR(50) NULL,
+  bank_name VARCHAR(50) NULL,
+  bank_branch INT NULL,
   KEY idx_crm_lead_bank_details_lead (lead_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
