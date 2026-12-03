@@ -5,6 +5,7 @@ require APPPATH.'models/Crm_application_model.php';
 $test_ci->Crm_lead_model=$m; $GLOBALS['audit_fail']=false; $GLOBALS['uid']=5; $GLOBALS['agent']=false;
 $db->query('CREATE TEMPORARY TABLE loan_products (id INT PRIMARY KEY, minimum_principal DECIMAL(15,2), maximum_principal DECIMAL(15,2), interest_min FLOAT, interest_max FLOAT)');
 $db->query('INSERT INTO loan_products VALUES (1,1000,50000,5,20)');
+$db->query('INSERT INTO loan_products VALUES (2,NULL,NULL,NULL,NULL),(3,NULL,1000,NULL,NULL)');
 $a=new Crm_application_model();
 $ym=date('ym');
 $lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>1),array('Firstname'=>'Ann','Lastname'=>'Banda'),5);
@@ -25,6 +26,12 @@ check_sales((float)$db->where('id',$aid)->get('crm_loan_applications')->row()->a
 $a->save_statements($aid,array(array('month'=>'Jan','year'=>'2026','credit'=>100,'debit'=>50),array('month'=>'Feb','year'=>'2026','credit'=>10,'debit'=>5)),5);
 $a->save_statements($aid,array(array('month'=>'Mar','year'=>'2026','credit'=>1,'debit'=>1)),5);
 check_sales($db->where('application_id',$aid)->count_all_results('crm_loan_application_statements')===1,'Statements replaced');
+
+$a->save_application($lid,array('loan_product_id'=>2,'amount'=>999999,'interest'=>99),$aid,5);
+check_sales((float)$db->where('id',$aid)->get('crm_loan_applications')->row()->amount===999999.0,'NULL limits accept any amount and interest');
+$a->save_application($lid,array('loan_product_id'=>3,'amount'=>500,'interest'=>99),$aid,5);
+try {$a->save_application($lid,array('amount'=>1001),$aid,5); throw new LogicException('max only');} catch(Crm_rule_exception $e) {check_sales(true,'Only-max product rejects above max');}
+$a->save_application($lid,array('loan_product_id'=>1,'amount'=>12000,'interest'=>10),$aid,5);
 
 // Existing customer attach
 $x1=$a->attach_for_existing_customer('individual',1,array('client_ref'=>'e1')+$data,array('source'=>'staff','branch_id'=>1),5);
@@ -60,4 +67,13 @@ $n=$db->count_all('crm_loan_applications');
 try {$a->save_application($x1,array('client_ref'=>'zz')+$data,null,5); throw new LogicException('audit');} catch(Crm_rule_exception $e) {}
 $GLOBALS['audit_fail']=false;
 check_sales($db->count_all('crm_loan_applications')===$n,'Audit failure rolls back');
+$db->where('id',$x1)->update('crm_leads',array('status'=>'submitted'));
+$leads=$db->count_all('crm_leads'); $apps=$db->count_all('crm_loan_applications'); $xref=$m->get($x1)->reference;
+$threw=false;
+try {$a->attach_for_existing_customer('individual',1,array('client_ref'=>'e3')+$data,array('source'=>'staff','branch_id'=>1),5);}
+catch(Crm_rule_exception $e) {$threw=true; check_sales(strpos($e->getMessage(),$xref)!==false&&strpos($e->getMessage(),'under review')!==false,'Message names the lead reference');}
+check_sales($threw,'Submitted open lead makes attach throw');
+check_sales($db->count_all('crm_leads')===$leads&&$db->count_all('crm_loan_applications')===$apps,'Submitted open lead: no new lead or application');
+$db->where('id',$x1)->update('crm_leads',array('status'=>'sent_back'));
+check_sales($a->attach_for_existing_customer('individual',1,array('client_ref'=>'e4')+$data,array('source'=>'staff','branch_id'=>1),5)===$x1,'Sent-back open lead accepts another application');
 echo "CRM application model passed.\n";

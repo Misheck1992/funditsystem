@@ -86,6 +86,14 @@ class Crm_lead_model extends CI_Model
         return (int) $lead->officer_id === $uid || (int) $lead->created_by === $uid;
     }
 
+    // Query-builder form of can_access for crm_leads aliased $alias.
+    public function apply_scope($alias = 'l')
+    {
+        if (!$this->is_agent()) return;
+        $uid = $this->uid();
+        $this->db->group_start()->where($alias . '.officer_id', $uid)->or_where($alias . '.created_by', $uid)->group_end();
+    }
+
     public function assert_editable($lead)
     {
         if (!in_array($lead->status, self::EDITABLE, true)) throw new Crm_rule_exception('This lead can no longer be edited.');
@@ -264,10 +272,7 @@ class Crm_lead_model extends CI_Model
         }
         if (!empty($filters['date_from'])) $this->db->where('l.created_at >=', $filters['date_from'] . ' 00:00:00');
         if (!empty($filters['date_to'])) $this->db->where('l.created_at <=', $filters['date_to'] . ' 23:59:59');
-        if ($this->is_agent()) {
-            $uid = $this->uid();
-            $this->db->group_start()->where('l.officer_id', $uid)->or_where('l.created_by', $uid)->group_end();
-        }
+        $this->apply_scope('l');
         return $this->db->order_by('l.id', 'DESC')->get()->result();
     }
 

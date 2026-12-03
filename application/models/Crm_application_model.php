@@ -27,22 +27,26 @@ class Crm_application_model extends CI_Model
         return $lead;
     }
 
-    // Same limit checks (and comparisons) as Api::apply_loan; a missing limit counts as 0 there too.
+    // Same limit columns as Api::apply_loan; a NULL limit means that bound is not checked.
     private function assert_within_product($values)
     {
         if (empty($values['loan_product_id'])) return;
         $product = $this->db->where('id', (int) $values['loan_product_id'])->get('loan_products')->row();
         if (!$product) throw new Crm_rule_exception('Loan product not found.');
+        $min = $product->minimum_principal;
+        $max = $product->maximum_principal;
         if (isset($values['amount']) && $values['amount'] !== '') {
             $amount = (float) $values['amount'];
-            if ($amount < (float) $product->minimum_principal || $amount > (float) $product->maximum_principal) {
-                throw new Crm_rule_exception('Amount must be between ' . number_format((float) $product->minimum_principal, 2) . ' and ' . number_format((float) $product->maximum_principal, 2));
+            if (($min !== null && $amount < (float) $min) || ($max !== null && $amount > (float) $max)) {
+                throw new Crm_rule_exception('Amount must be between ' . ($min !== null ? number_format((float) $min, 2) : 'any') . ' and ' . ($max !== null ? number_format((float) $max, 2) : 'any'));
             }
         }
+        $imin = $product->interest_min;
+        $imax = $product->interest_max;
         if (isset($values['interest']) && $values['interest'] !== '') {
             $interest = (float) $values['interest'];
-            if ($interest < (float) $product->interest_min || $interest > (float) $product->interest_max) {
-                throw new Crm_rule_exception('Interest must be between ' . $product->interest_min . '% and ' . $product->interest_max . '%');
+            if (($imin !== null && $interest < (float) $imin) || ($imax !== null && $interest > (float) $imax)) {
+                throw new Crm_rule_exception('Interest must be between ' . ($imin !== null ? $imin . '%' : 'any') . ' and ' . ($imax !== null ? $imax . '%' : 'any'));
             }
         }
     }
@@ -123,11 +127,7 @@ class Crm_application_model extends CI_Model
         if (isset($filters['loan_product_id']) && $filters['loan_product_id'] !== '') $this->db->where('a.loan_product_id', $filters['loan_product_id']);
         if (!empty($filters['date_from'])) $this->db->where('a.created_at >=', $filters['date_from'] . ' 00:00:00');
         if (!empty($filters['date_to'])) $this->db->where('a.created_at <=', $filters['date_to'] . ' 23:59:59');
-        $this->load->model('Sales_agent_customers_model');
-        if ($this->Sales_agent_customers_model->is_sales_agent()) {
-            $uid = (int) $this->session->userdata('user_id');
-            $this->db->group_start()->where('l.officer_id', $uid)->or_where('l.created_by', $uid)->group_end();
-        }
+        $this->Crm_lead_model->apply_scope('l');
     }
 
     public function list_applications(array $filters)
