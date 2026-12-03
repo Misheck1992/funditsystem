@@ -697,13 +697,13 @@ $get_c = get_all('individual_customers');
     });
 
     <?php if ($this->session->flashdata('success')) {?>
-    toastr["success"]("<?php echo $this->session->flashdata('success'); ?>");
+    toastr["success"](<?php echo json_encode((string) $this->session->flashdata('success'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
     <?php } else if ($this->session->flashdata('error')) {?>
-    toastr["error"]("<?php echo $this->session->flashdata('error'); ?>");
+    toastr["error"](<?php echo json_encode((string) $this->session->flashdata('error'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
     <?php } else if ($this->session->flashdata('warning')) {?>
-    toastr["warning"]("<?php echo $this->session->flashdata('warning'); ?>");
+    toastr["warning"](<?php echo json_encode((string) $this->session->flashdata('warning'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
     <?php } else if ($this->session->flashdata('info')) {?>
-    toastr["info"]("<?php echo $this->session->flashdata('info'); ?>");
+    toastr["info"](<?php echo json_encode((string) $this->session->flashdata('info'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
     <?php }?>
     toastr.options = {
         "closeButton": false,

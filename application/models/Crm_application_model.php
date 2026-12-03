@@ -133,7 +133,7 @@ class Crm_application_model extends CI_Model
     public function list_applications(array $filters)
     {
         $status = $filters['status'] ?? '';
-        $this->base_query('a.*, l.reference AS lead_reference, l.customer_type, l.source, l.branch_id, l.officer_id, l.applicant_kind, l.completeness, l.duplicate_flags, {name} AS customer_name', $filters);
+        $this->base_query('a.*, l.reference AS lead_reference, l.customer_type, l.source, l.branch_id, l.officer_id, l.applicant_kind, l.completeness, l.duplicate_flags, l.submitted_at, {name} AS customer_name', $filters);
         $this->db->where('a.status', in_array($status, self::STATUSES, true) ? $status : 'submitted');
         $rows = $this->db->order_by('a.id', 'DESC')->get()->result();
         foreach ($rows as $r) {

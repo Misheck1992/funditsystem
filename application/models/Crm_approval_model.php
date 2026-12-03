@@ -343,7 +343,10 @@ class Crm_approval_model extends CI_Model
     private function copy_bank_details($lead, $customer_id)
     {
         foreach ($this->db->where('lead_id', (int) $lead->id)->order_by('id')->get('crm_lead_bank_details')->result() as $b) {
-            $this->insert_row('bank_details', array('customer_id' => $customer_id) + $this->pick($b, array('account_name', 'account_number', 'bank_name', 'bank_branch')));
+            $row = array('customer_id' => $customer_id) + $this->pick($b, array('account_name', 'account_number', 'bank_name'));
+            // Staging keeps the province key; the live column is an INT, so only numeric values go across.
+            $row['bank_branch'] = is_numeric($b->bank_branch) ? (int) $b->bank_branch : null;
+            $this->insert_row('bank_details', $row);
         }
     }
 

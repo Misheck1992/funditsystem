@@ -265,6 +265,15 @@ $db->where('id',$bus)->update('crm_leads',array('status'=>'submitted'));
 throws_rule(function() use($ap,$bus){$ap->approve($bus,9);},'Bad business country','Country "Zambia"');
 $db->where('id',$bus)->update('crm_leads',array('status'=>'approved'));
 
+// Staged bank_branch holds a province key; the live column is INT, so only numeric values are copied
+list($pv,)=individual_lead('777777/77/7');
+$db->where('lead_id',$pv)->update('crm_lead_bank_details',array('bank_branch'=>'Lusaka'));
+$db->insert('crm_lead_bank_details',array('lead_id'=>$pv,'account_name'=>'Second','account_number'=>'22','bank_name'=>'Zanaco','bank_branch'=>'7'));
+$ap->approve($pv,9);
+$pc=$db->where('crm_lead_id',$pv)->get('individual_customers')->row();
+$pb=$db->where('customer_id',$pc->id)->order_by('id')->get('bank_details')->result();
+check_sales(count($pb)===2&&$pb[0]->bank_branch===null&&(int)$pb[1]->bank_branch===7,'Province key is not written to the INT bank_branch; numeric values are');
+
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($GLOBALS['root'],FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir()?rmdir($f->getPathname()):unlink($f->getPathname());
 rmdir($GLOBALS['root']);
 echo "CRM approval model passed.\n";
