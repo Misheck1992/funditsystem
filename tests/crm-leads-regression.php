@@ -103,4 +103,5 @@ try {$ms->save_shareholders($sb,array(array('id'=>$sp,'first_name'=>'P3','gender
 $GLOBALS['audit_fail']=false;
 check_sales(count($m->get($sb)->shareholders)===2&&$m->get($sb)->shareholders[0]->first_name==='P2'&&is_file($sroot.'crm/SH/p.pdf'),'Audit failure rolls back shareholder changes and keeps files');
 unlink($sroot.'crm/SH/p.pdf'); rmdir($sroot.'crm/SH'); rmdir($sroot.'crm'); rmdir($sroot);
+$db->where('lead_id',$sb)->delete('crm_lead_documents'); // tests that build on this file count documents from zero
 echo "CRM lead model passed.\n";
