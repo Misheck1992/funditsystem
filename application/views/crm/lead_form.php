@@ -53,6 +53,9 @@ else $this->load->view('crm/partials/individual_steps',$ctx);
 ?>
 <?php if($has_form): ?>
 <button type="submit" class="btn btn-primary">Save draft</button>
+<?php if($step==='application' && $application && $application->status==='draft' && in_array($lead->status,array('draft','sent_back'),true)): ?>
+<button type="submit" class="btn btn-outline-danger m-l-10" formaction="<?= site_url('Crm_leads/delete_application/'.(int)$lead->id) ?>" formnovalidate onclick="return confirm('Delete this application?');">Delete this application</button>
+<?php endif; ?>
 </form>
 <?php endif; ?>
 <?php if(in_array($step,array('kyc','documents','shareholders','application'),true)) $this->load->view('crm/partials/documents_panel',$ctx); ?>

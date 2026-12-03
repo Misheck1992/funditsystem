@@ -110,6 +110,25 @@ class Crm_application_model extends CI_Model
         });
     }
 
+    // Soft-deletes a draft application on an editable lead the user can see. Applications that have
+    // been submitted (sent back included) stay; the reviewer deletes the whole lead instead.
+    public function delete_application($application_id, $actor_id)
+    {
+        $app = $this->db->where('id', (int) $application_id)->get('crm_loan_applications')->row();
+        if (!$app) throw new Crm_rule_exception('Application not found.');
+        $lead = $this->editable_lead($app->lead_id);
+        if ($app->status !== 'draft') throw new Crm_rule_exception('Only a draft application can be deleted.');
+        $this->Crm_lead_model->atomic(function () use ($app, $lead, $actor_id) {
+            $now = date('Y-m-d H:i:s');
+            $this->db->where('id', (int) $app->id)->where('status', 'draft')
+                ->update('crm_loan_applications', array('status' => 'deleted', 'updated_at' => $now));
+            if ($this->db->affected_rows() !== 1) throw new Crm_rule_exception('This application has already been changed. Refresh and try again.');
+            $this->db->where('id', (int) $lead->id)->update('crm_leads', array('updated_at' => $now));
+            $this->Crm_lead_model->record_event($lead->id, 'deleted', (int) $actor_id, 'draft', 'deleted', 'Application ' . $app->reference . ' deleted', (int) $app->id);
+            $this->Crm_lead_model->refresh_completeness($lead->id);
+        });
+    }
+
     public function save_statements($application_id, array $rows, $actor_id)
     {
         $app = $this->db->where('id', (int) $application_id)->get('crm_loan_applications')->row();

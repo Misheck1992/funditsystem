@@ -258,20 +258,34 @@ class Crm_leads extends CI_Controller
         redirect('Crm_leads');
     }
 
+    // Deletes a draft application from the application step (posted application_id).
+    public function delete_application($id = 0)
+    {
+        if (!$this->is_post()) redirect('Crm_leads');
+        try {
+            $this->Crm_application_model->delete_application((int) $this->input->post('application_id'), $this->uid());
+            $this->session->set_flashdata('success', crm_flash_text('Application deleted'));
+        } catch (Crm_rule_exception $e) {
+            $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
+        }
+        redirect('Crm_leads/edit/' . (int) $id . '/application?app=0');
+    }
+
     // Loan for an existing customer: search the live customers the user may see, then attach.
     public function existing($kind = '')
     {
         if (!in_array($kind, array('individual', 'corporate'), true)) redirect('Crm_leads');
         $type = $kind === 'corporate' ? 'business' : 'individual';
         if ($this->is_post()) {
+            // Only finds or creates the lead; the application step saves the new application (app=0).
             try {
-                $lead_id = $this->Crm_application_model->attach_for_existing_customer(
-                    $type, (int) $this->input->post('customer_id'), array(), array('source' => 'staff'), $this->uid());
+                $lead_id = $this->Crm_application_model->existing_customer_lead(
+                    $type, (int) $this->input->post('customer_id'), array('source' => 'staff'), $this->uid());
             } catch (Crm_rule_exception $e) {
                 $this->session->set_flashdata('error', crm_flash_text($e->getMessage()));
                 redirect('Crm_leads/existing/' . $kind);
             }
-            redirect('Crm_leads/edit/' . (int) $lead_id . '/application');
+            redirect('Crm_leads/edit/' . (int) $lead_id . '/application?app=0');
         }
         $terms = array();
         foreach (array('name', 'phone', 'id_number') as $k) {

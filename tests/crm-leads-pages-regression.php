@@ -156,7 +156,25 @@ $run(function() use($c){$c->existing('individual');});
 check_sales(!empty($GLOBALS['flash']['error'])&&$db->count_all('crm_leads')===$leads_before,'Rejected customer cannot be attached');
 $GLOBALS['agent']=false; $GLOBALS['method']='post'; $GLOBALS['post']=array('customer_id'=>'1');
 $url=$run(function() use($c){$c->existing('individual');});
-check_sales(preg_match('#^Crm_leads/edit/(\d+)/application$#',$url,$mm)===1&&$m->get((int)$mm[1])->applicant_kind==='existing','Existing customer lead opens on application step');
+$apps_before=$db->count_all('crm_loan_applications');
+check_sales(preg_match('#^Crm_leads/edit/(\d+)/application\?app=0$#',$url,$mm)===1&&$m->get((int)$mm[1])->applicant_kind==='existing','Existing customer lead opens on a new application form');
+$url2=$run(function() use($c){$c->existing('individual');});
+check_sales($url2===$url&&$db->count_all('crm_loan_applications')===$apps_before&&!$m->get((int)$mm[1])->applications,'Existing customer POST adds no blank application, repeat clicks reuse the lead');
+$xl=(int)$mm[1];
+// The application step creates the application; a draft can be deleted again.
+$GLOBALS['post']=array('application_id'=>'','loan_product_id'=>'','amount'=>'800','months'=>'3','interest'=>'5','currency'=>'ZMW','loan_date'=>'2026-12-01');
+$run(function() use($c,$xl){$c->edit($xl,'application');});
+$xapp=$m->get($xl)->applications;
+check_sales(count($xapp)===1&&$xapp[0]->status==='draft','Application step saves the new application');
+$GLOBALS['post']=array('application_id'=>(string)$xapp[0]->id); $GLOBALS['flash']=array();
+$durl=$run(function() use($c,$xl){$c->delete_application($xl);});
+check_sales($durl==="Crm_leads/edit/$xl/application?app=0"&&$GLOBALS['flash']['success']==='Application deleted'&&$m->get($xl)->applications[0]->status==='deleted','Draft application deleted from the application step');
+$GLOBALS['flash']=array();
+$run(function() use($c,$xl){$c->delete_application($xl);});
+check_sales(!empty($GLOBALS['flash']['error']),'Deleting it again is refused');
+$GLOBALS['method']='get';
+check_sales($run(function() use($c,$xl){$c->delete_application($xl);})==='Crm_leads','Delete application refuses GET');
+$GLOBALS['method']='post';
 
 // Views.
 set_error_handler(function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);},E_WARNING|E_NOTICE);
@@ -183,6 +201,11 @@ foreach(array(array($bi,array('personal','contacts','employment','kin','bank','k
         if(!in_array($st,array('review','documents'),true)) check_sales(strpos($out,'Crm_leads/edit/'.$pair[0]->id.'/'.$st)!==false,"Step $st form posts to its URL");
     }
 }
+$draft_app=(object)array('id'=>44,'reference'=>'LA-2612-00044','status'=>'draft','statements'=>array());
+$appview=$view('crm/lead_form.php',array('lead'=>$bi,'step'=>'application','steps'=>array('application'=>'A'),'application'=>$draft_app)+$common);
+check_sales(strpos($appview,'Crm_leads/delete_application/'.$bi->id)!==false&&strpos($appview,'Delete this application')!==false,'Draft application shows a delete button');
+$sub_app=clone $draft_app; $sub_app->status='submitted';
+check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bi,'step'=>'application','steps'=>array('application'=>'A'),'application'=>$sub_app)+$common),'Delete this application')===false,'No delete button for a non-draft application');
 check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bl,'step'=>'shareholders','steps'=>array('shareholders'=>'S'))+$common),'name="id[]" value="3"')!==false,'Shareholder rows carry their id');
 check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bl,'step'=>'entity','steps'=>array('entity'=>'E'))+$common),'Acme <b>')===false,'Detail values are escaped');
 $exist=$view('crm/existing_customer_search.php',array('kind'=>'individual','terms'=>array('name'=>'x'),'results'=>array((object)array('id'=>2,'Firstname'=>'<i>','Lastname'=>'P','PhoneNumber'=>'0'))));

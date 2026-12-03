@@ -90,4 +90,22 @@ check_sales($threw,'Submitted open lead makes attach throw');
 check_sales($db->count_all('crm_leads')===$leads&&$db->count_all('crm_loan_applications')===$apps,'Submitted open lead: no new lead or application');
 $db->where('id',$x1)->update('crm_leads',array('status'=>'sent_back'));
 check_sales($a->attach_for_existing_customer('individual',1,array('client_ref'=>'e4')+$data,array('source'=>'staff','branch_id'=>1),5)===$x1,'Sent-back open lead accepts another application');
+// Deleting a draft application: scoped, editable lead only, guarded, with an event.
+$dl=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>1),array('Firstname'=>'Del'),5);
+$d1=$a->save_application($dl,array('amount'=>100,'months'=>2),null,5);
+$d2=$a->save_application($dl,array('amount'=>200,'months'=>2),null,5);
+$GLOBALS['uid']=6; $GLOBALS['agent']=true;
+try {$a->delete_application($d1,6); throw new LogicException('agent delete');} catch(Crm_rule_exception $e) {check_sales($e->getMessage()==='Lead not found.','Other agent cannot delete the application');}
+$GLOBALS['uid']=5; $GLOBALS['agent']=false;
+$a->delete_application($d1,5);
+check_sales($db->where('id',$d1)->get('crm_loan_applications')->row()->status==='deleted'&&$db->where('id',$d2)->get('crm_loan_applications')->row()->status==='draft','Only the chosen application is deleted (soft)');
+check_sales($db->where('lead_id',$dl)->where('application_id',$d1)->where('action','deleted')->count_all_results('crm_lead_events')===1&&$db->where('id',$dl)->get('crm_leads')->row()->status==='draft','Event recorded, lead stays draft');
+try {$a->delete_application($d1,5); throw new LogicException('twice');} catch(Crm_rule_exception $e) {check_sales(true,'Second delete refused');}
+try {$a->delete_application($x1==0?0:$xa[0]->id,5); throw new LogicException('sent back app');} catch(Crm_rule_exception $e) {check_sales(true,'Non-draft application cannot be deleted');}
+$db->where('id',$dl)->update('crm_leads',array('status'=>'submitted'));
+try {$a->delete_application($d2,5); throw new LogicException('submitted lead');} catch(Crm_rule_exception $e) {check_sales($e->getMessage()==='This lead can no longer be edited.','Submitted lead: application cannot be deleted');}
+$GLOBALS['audit_fail']=true; $db->where('id',$dl)->update('crm_leads',array('status'=>'draft'));
+try {$a->delete_application($d2,5); throw new LogicException('audit');} catch(Crm_rule_exception $e) {}
+$GLOBALS['audit_fail']=false;
+check_sales($db->where('id',$d2)->get('crm_loan_applications')->row()->status==='draft','Audit failure rolls back the delete');
 echo "CRM application model passed.\n";

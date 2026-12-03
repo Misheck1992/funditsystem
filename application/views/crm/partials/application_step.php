@@ -7,7 +7,7 @@ $field=function($name,$label,$type='text',$col='col-md-4') use($a,$esc,$req_app)
 };
 $area=function($name,$label) use($a,$esc){return '<div class="col-md-6"><div class="form-group"><label class="form-label">'.$esc($label).'</label><textarea class="form-control" rows="3" name="'.$name.'">'.$esc($a($name)).'</textarea></div></div>';};
 ?>
-<?php if(count($lead->applications)>1): ?><p>Applications on this lead:
+<?php if(count($lead->applications)>1 || ($lead->applications && !$app)): ?><p>Applications on this lead:
 <?php foreach($lead->applications as $x): ?><a class="badge <?= $app && (int)$app->id===(int)$x->id?'badge-primary':'badge-light' ?>" href="<?= site_url('Crm_leads/edit/'.(int)$lead->id.'/application?app='.(int)$x->id) ?>"><?= $esc($x->reference) ?> (<?= $esc($x->status) ?>)</a> <?php endforeach; ?>
 <a class="badge badge-light" href="<?= site_url('Crm_leads/edit/'.(int)$lead->id.'/application?app=0') ?>">+ New</a></p><?php endif; ?>
 <?php if($app && !in_array($app->status,array('draft','sent_back'),true)): ?><div class="alert alert-info">This application is <?= $esc($app->status) ?> and can no longer be edited.</div><?php endif; ?>
