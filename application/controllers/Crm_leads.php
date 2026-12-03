@@ -288,6 +288,8 @@ class Crm_leads extends CI_Controller
         $table = $kind === 'corporate' ? 'corporate_customers' : 'individual_customers';
         $this->Sales_agent_customers_model->restrict_customers($table);
         $this->db->from($table);
+        // Rejected customers cannot take a new loan (approval refuses them), so they are not offered.
+        $this->db->where("($table.approval_status IS NULL OR $table.approval_status <> 'Rejected')", null, false);
         if (isset($terms['name'])) {
             if ($kind === 'corporate') $this->db->like('EntityName', $terms['name']);
             else $this->db->like("CONCAT_WS(' ', Firstname, Lastname)", $terms['name']);

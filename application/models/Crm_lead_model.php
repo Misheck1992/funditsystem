@@ -167,12 +167,18 @@ class Crm_lead_model extends CI_Model
         });
     }
 
-    private function assert_customer_visible($type, $id)
+    // The live customer must exist, be visible to the user and not be Rejected (approval refuses those).
+    public function assert_customer_visible($type, $id)
     {
         $table = $type === 'individual' ? 'individual_customers' : 'corporate_customers';
+        $id = (int) $id;
         if ($id > 0) {
             if ($this->is_agent()) $this->db->where($table . '.added_by', $this->uid());
-            if ($this->db->where($table . '.id', $id)->get($table)->row()) return;
+            $row = $this->db->select('id, approval_status')->where($table . '.id', $id)->get($table)->row();
+            if ($row && strcasecmp(trim((string) $row->approval_status), 'Rejected') === 0) {
+                throw new Crm_rule_exception('This customer is Rejected and cannot take a new loan.');
+            }
+            if ($row) return;
         }
         throw new Crm_rule_exception('The selected existing customer was not found.');
     }

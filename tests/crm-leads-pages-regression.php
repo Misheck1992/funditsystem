@@ -143,6 +143,7 @@ $GLOBALS['uid']=5; $GLOBALS['agent']=false;
 check_sales($m->get($id)->details->Firstname==='Ann'&&$m->get($id)->status==='draft','Agent cannot save or submit another agent lead');
 
 // Existing customer: search is scoped, POST attaches and opens the application step.
+$db->query("INSERT INTO individual_customers VALUES (3,503,'Rej','','Person','097','','Rejected',5)");
 $GLOBALS['method']='get'; $GLOBALS['views']=array(); $GLOBALS['get']=array('name'=>'Person');
 $c->existing('individual');
 $found=$GLOBALS['views'][1][1]['results']??null;
@@ -150,6 +151,9 @@ check_sales(is_array($found)&&count($found)===1&&(int)$found[0]->id===2,'Existin
 $GLOBALS['agent']=true; $GLOBALS['views']=array();
 $c->existing('individual');
 check_sales(count($GLOBALS['views'][1][1]['results'])===0,'Sales Agent search limited to own customers');
+$GLOBALS['agent']=false; $GLOBALS['method']='post'; $GLOBALS['post']=array('customer_id'=>'3'); $GLOBALS['flash']=array(); $leads_before=$db->count_all('crm_leads');
+$run(function() use($c){$c->existing('individual');});
+check_sales(!empty($GLOBALS['flash']['error'])&&$db->count_all('crm_leads')===$leads_before,'Rejected customer cannot be attached');
 $GLOBALS['agent']=false; $GLOBALS['method']='post'; $GLOBALS['post']=array('customer_id'=>'1');
 $url=$run(function() use($c){$c->existing('individual');});
 check_sales(preg_match('#^Crm_leads/edit/(\d+)/application$#',$url,$mm)===1&&$m->get((int)$mm[1])->applicant_kind==='existing','Existing customer lead opens on application step');

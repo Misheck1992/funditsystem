@@ -171,9 +171,21 @@ class Crm_application_model extends CI_Model
 
     public function attach_for_existing_customer($customer_type, $customer_id, array $data, array $lead, $actor_id)
     {
+        return $this->Crm_lead_model->atomic(function () use ($customer_type, $customer_id, $data, $lead, $actor_id) {
+            $lead_id = $this->existing_customer_lead($customer_type, $customer_id, $lead, $actor_id);
+            $this->save_application($lead_id, $data, null, $actor_id);
+            return $lead_id;
+        });
+    }
+
+    // The open, editable existing-customer lead for this customer (created when there is none). No application is added.
+    public function existing_customer_lead($customer_type, $customer_id, array $lead, $actor_id)
+    {
         $customer_id = (int) $customer_id;
+        $customer_type = $customer_type === 'business' ? 'business' : 'individual';
+        $this->Crm_lead_model->assert_customer_visible($customer_type, $customer_id);
         $col = $customer_type === 'business' ? 'existing_corporate_id' : 'existing_individual_id';
-        return $this->Crm_lead_model->atomic(function () use ($customer_type, $customer_id, $col, $data, $lead, $actor_id) {
+        return $this->Crm_lead_model->atomic(function () use ($customer_type, $customer_id, $col, $lead, $actor_id) {
             $open = $this->db->where('applicant_kind', 'existing')->where($col, $customer_id)
                 ->where_in('status', self::OPEN)->order_by('id')->get('crm_leads')->result();
             $lead_id = null;
@@ -187,12 +199,10 @@ class Crm_application_model extends CI_Model
                 throw new Crm_rule_exception('This customer already has an application under review (' . $review->reference . '). Wait for the decision, or ask the reviewer to send it back to add another.');
             }
             if ($lead_id === null) {
-                $lead_id = $this->Crm_lead_model->create_lead(array(
-                    'customer_type' => $customer_type === 'business' ? 'business' : 'individual',
-                    'applicant_kind' => 'existing', $col => $customer_id,
+                $lead_id = (int) $this->Crm_lead_model->create_lead(array(
+                    'customer_type' => $customer_type, 'applicant_kind' => 'existing', $col => $customer_id,
                 ) + $lead, array(), $actor_id);
             }
-            $this->save_application($lead_id, $data, null, $actor_id);
             return $lead_id;
         });
     }

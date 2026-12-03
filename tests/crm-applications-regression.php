@@ -47,6 +47,11 @@ $x1=$a->attach_for_existing_customer('individual',1,array('client_ref'=>'e1')+$d
 $x2=$a->attach_for_existing_customer('individual',1,array('client_ref'=>'e2')+$data,array('source'=>'staff','branch_id'=>1),5);
 check_sales($x1===$x2&&$db->where('lead_id',$x1)->count_all_results('crm_loan_applications')===2&&$db->where('applicant_kind','existing')->count_all_results('crm_leads')===1,'Existing customer: same lead, two applications');
 try {$a->attach_for_existing_customer('individual',99,$data,array('source'=>'staff'),5); throw new LogicException('missing customer');} catch(Crm_rule_exception $e) {}
+$db->query("INSERT INTO individual_customers VALUES (4,504,'Rej','','Ected','096','','Rejected',5)");
+$nl=$db->count_all('crm_leads');
+try {$a->attach_for_existing_customer('individual',4,$data,array('source'=>'staff'),5); throw new LogicException('rejected customer');} catch(Crm_rule_exception $e) {check_sales(stripos($e->getMessage(),'Rejected')!==false,'Rejected customer refused');}
+try {$m->create_lead(array('customer_type'=>'individual','applicant_kind'=>'existing','existing_individual_id'=>4,'source'=>'staff'),array(),5); throw new LogicException('rejected lead');} catch(Crm_rule_exception $e) {}
+check_sales($db->count_all('crm_leads')===$nl,'No lead for a Rejected customer');
 
 // Listing and counts
 $db->where('lead_id',$lid)->update('crm_loan_applications',array('status'=>'submitted'));
