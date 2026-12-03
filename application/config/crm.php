@@ -13,7 +13,7 @@ $config['crm_required']['individual'] = array(
     'doc:id_front' => 'ID document (front)', 'doc:photograph' => 'Photograph',
 );
 $config['crm_required']['business'] = array(
-    'EntityName' => 'Entity name', 'DateOfIncorporation' => 'Date of incorporation',
+    'EntityName' => 'Entity name', 'category' => 'Category', 'DateOfIncorporation' => 'Date of incorporation',
     'TaxIdentificationNumber' => 'Tax identification number', 'Country' => 'Country',
     'branch_id' => 'Branch', 'contact_email' => 'Contact email', 'phone_number' => 'Phone number',
     'shareholders:1' => 'At least one shareholder', 'doc:company_certificate' => 'Company certificate',

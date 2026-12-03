@@ -214,6 +214,19 @@ class Crm_lead_model extends CI_Model
         });
     }
 
+    public function set_branch($lead_id, $branch_id, $actor_id)
+    {
+        $lead = $this->find_lead($lead_id);
+        $this->assert_editable($lead);
+        $branch_id = (int) $branch_id;
+        if ($branch_id && !$this->db->where('id', $branch_id)->count_all_results('branches')) throw new Crm_rule_exception('The selected branch was not found.');
+        if ((int) $lead->branch_id === $branch_id) return;
+        $this->atomic(function () use ($lead, $branch_id, $actor_id) {
+            $this->db->where('id', $lead->id)->update('crm_leads', array('branch_id' => $branch_id ?: null, 'updated_at' => date('Y-m-d H:i:s')));
+            $this->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status);
+            $this->refresh_completeness($lead->id);
+        });
+    }
     public function save_shareholders($lead_id, array $rows, $actor_id)
     {
         $this->replace_rows($lead_id, $rows, $actor_id, 'crm_lead_shareholders');
