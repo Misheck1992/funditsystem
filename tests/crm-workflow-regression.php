@@ -61,6 +61,7 @@ throws_rule(function() use($w,$d){$w->delete($d,'',5);},'Blank delete reason');
 $w->delete($d,'Duplicate',5);
 $l=$db->where('id',$d)->get('crm_leads')->row();
 check_sales($l&&$l->status==='deleted'&&$l->deleted_at!==null&&(int)$l->deleted_by===5&&status_of('crm_loan_applications',$da)==='deleted','Delete is soft');
+check_sales($l->delete_reason==='Duplicate','Delete stores the reason');
 check_sales(!in_array($d,array_map(function($x){return (int)$x->id;},$m->list_leads(array('status'=>'deleted')))),'Hidden from list_leads');
 check_sales(!in_array($da,array_map(function($x){return (int)$x->id;},$a->list_applications(array()))),'Hidden from list_applications');
 

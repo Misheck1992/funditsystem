@@ -140,7 +140,7 @@ class Crm_workflow_model extends CI_Model
         $this->assert_status($lead, array('draft', 'sent_back', 'submitted'), 'This lead can no longer be deleted.');
         $this->Crm_lead_model->atomic(function () use ($lead, $reason, $actor_id, $unlink_confirmed) {
             $this->move_lead($lead->id, array('draft', 'sent_back', 'submitted'), 'deleted', array(
-                'deleted_at' => date('Y-m-d H:i:s'), 'deleted_by' => (int) $actor_id,
+                'deleted_at' => date('Y-m-d H:i:s'), 'deleted_by' => (int) $actor_id, 'delete_reason' => $reason,
             ));
             $this->resolve_links($lead, $unlink_confirmed, $actor_id);
             $this->move_applications($lead->id, array('draft', 'sent_back', 'submitted'), 'deleted');
