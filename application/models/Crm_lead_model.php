@@ -27,7 +27,7 @@ class Crm_lead_model extends CI_Model
     }
 
     // Runs $work in one transaction (joins an open one). Any failure rolls back and rethrows.
-    private function atomic($work)
+    public function atomic($work)
     {
         if ($this->in_tx) return $work();
         $this->db->trans_begin();
@@ -46,7 +46,7 @@ class Crm_lead_model extends CI_Model
     }
 
     // Single place that records a lead event: crm_lead_events row plus the audit log.
-    private function record_event($lead_id, $action, $actor_id, $from = null, $to = null, $comment = null, $application_id = null)
+    public function record_event($lead_id, $action, $actor_id, $from = null, $to = null, $comment = null, $application_id = null)
     {
         $lead = $this->db->select('source,reference')->where('id', (int) $lead_id)->get('crm_leads')->row();
         $types = array('website' => 'website', 'field_app' => 'officer');
