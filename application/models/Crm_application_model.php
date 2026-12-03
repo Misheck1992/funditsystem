@@ -161,8 +161,14 @@ class Crm_application_model extends CI_Model
             $open = $this->db->where('applicant_kind', 'existing')->where($col, $customer_id)
                 ->where_in('status', self::OPEN)->order_by('id')->get('crm_leads')->result();
             $lead_id = null;
+            $review = null;
             foreach ($open as $cand) {
-                if ($this->Crm_lead_model->can_access($cand)) { $lead_id = (int) $cand->id; break; }
+                if (!$this->Crm_lead_model->can_access($cand)) continue;
+                if (in_array($cand->status, Crm_lead_model::EDITABLE, true)) { $lead_id = (int) $cand->id; break; }
+                $review = $review ?: $cand;
+            }
+            if ($lead_id === null && $review) {
+                throw new Crm_rule_exception('This customer already has an application under review (' . $review->reference . '). Wait for the decision, or ask the reviewer to send it back to add another.');
             }
             if ($lead_id === null) {
                 $lead_id = $this->Crm_lead_model->create_lead(array(
