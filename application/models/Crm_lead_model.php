@@ -227,9 +227,57 @@ class Crm_lead_model extends CI_Model
             $this->refresh_completeness($lead->id);
         });
     }
+    // Front-controller uploads folder; document paths are stored relative to it.
+    protected function uploads_root()
+    {
+        $root = defined('FCPATH') ? FCPATH : dirname(APPPATH) . '/';
+        return rtrim(str_replace(chr(92), '/', $root), '/') . '/uploads/';
+    }
+
+    // Shareholders are updated in place, keyed by each row's 'id' (blank = new), because
+    // crm_lead_documents.shareholder_id points at them. Rows left out are removed, and so are
+    // their documents (rows now, files after commit): a removed shareholder's ID file must not
+    // reach the live customer.
     public function save_shareholders($lead_id, array $rows, $actor_id)
     {
-        $this->replace_rows($lead_id, $rows, $actor_id, 'crm_lead_shareholders');
+        $lead = $this->find_lead($lead_id);
+        $this->assert_editable($lead);
+        $table = 'crm_lead_shareholders';
+        $files = $this->atomic(function () use ($lead, $rows, $actor_id, $table) {
+            $current = array();
+            foreach ($this->db->select('id')->where('lead_id', (int) $lead->id)->get($table)->result() as $r) $current[(int) $r->id] = true;
+            $kept = array();
+            foreach ($rows as $row) {
+                $row = (array) $row;
+                $sid = isset($row['id']) && $row['id'] !== '' && $row['id'] !== null ? (int) $row['id'] : 0;
+                $data = $this->clean($row, $table);
+                if ($sid) {
+                    if (!isset($current[$sid]) || isset($kept[$sid])) throw new Crm_rule_exception('The shareholder does not belong to this lead.');
+                    if ($data) $this->db->where('id', $sid)->where('lead_id', (int) $lead->id)->update($table, $data);
+                    $kept[$sid] = true;
+                } else {
+                    $this->db->insert($table, array('lead_id' => (int) $lead->id) + $data);
+                }
+            }
+            $removed = array_keys(array_diff_key($current, $kept));
+            $files = array();
+            if ($removed) {
+                $docs = $this->db->where('lead_id', (int) $lead->id)->where_in('shareholder_id', $removed)->get('crm_lead_documents')->result();
+                foreach ($docs as $d) $files[] = $d->file_path;
+                if ($docs) $this->db->where('lead_id', (int) $lead->id)->where_in('shareholder_id', $removed)->delete('crm_lead_documents');
+                $this->db->where('lead_id', (int) $lead->id)->where_in('id', $removed)->delete($table);
+            }
+            $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => date('Y-m-d H:i:s')));
+            $comment = $removed ? 'Removed ' . count($removed) . ' shareholder(s) and ' . count($files) . ' of their document(s)' : null;
+            $this->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status, $comment);
+            $this->refresh_completeness($lead->id);
+            return $files;
+        });
+        $root = $this->uploads_root();
+        foreach ($files as $path) {
+            // Stored paths are relative to uploads/ and created by Crm_document_model; never follow '..'.
+            if (strpos($path, '..') === false && is_file($root . $path)) @unlink($root . $path);
+        }
     }
 
     public function save_bank_details($lead_id, array $rows, $actor_id)

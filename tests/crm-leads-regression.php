@@ -76,4 +76,31 @@ $before=$db->count_all('crm_leads');
 $GLOBALS['audit_fail']=true;
 try {$m->create_lead(array('customer_type'=>'individual','source'=>'staff','client_ref'=>'zzz'),array('Firstname'=>'Q'),5); throw new LogicException('audit');} catch(Crm_rule_exception $e) {}
 check_sales($db->count_all('crm_leads')===$before&&$db->count_all('crm_lead_individuals')===1+0&&$db->count_all('crm_lead_events')>0,'Audit failure rolls back');
+// Shareholders are updated in place by id: documents keep pointing at them; a removed shareholder's documents are deleted.
+$GLOBALS['audit_fail']=false;
+$sroot=str_replace(chr(92),'/',sys_get_temp_dir()).'/crm_sh_test_'.uniqid().'/';
+$ms=new class extends Crm_lead_model {protected function uploads_root() {return $GLOBALS['sroot'];}};
+$GLOBALS['sroot']=$sroot;
+$sb=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>1),array('EntityName'=>'Sh Co'),5);
+$ms->save_shareholders($sb,array(array('first_name'=>'P','gender'=>'male'),array('first_name'=>'Q','gender'=>'female')),5);
+$hs=$m->get($sb)->shareholders; $sp=(int)$hs[0]->id; $sq=(int)$hs[1]->id;
+mkdir($sroot.'crm/SH',0777,true); file_put_contents($sroot.'crm/SH/p.pdf','p'); file_put_contents($sroot.'crm/SH/q.pdf','q');
+$db->insert('crm_lead_documents',array('lead_id'=>$sb,'shareholder_id'=>$sp,'doc_type'=>'id_file','file_path'=>'crm/SH/p.pdf'));
+$db->insert('crm_lead_documents',array('lead_id'=>$sb,'shareholder_id'=>$sq,'doc_type'=>'id_file','file_path'=>'crm/SH/q.pdf'));
+$ms->save_shareholders($sb,array(array('id'=>$sp,'first_name'=>'P2','gender'=>'male'),array('id'=>'','first_name'=>'R','gender'=>'male')),5);
+$hs=$m->get($sb)->shareholders;
+check_sales(count($hs)===2&&(int)$hs[0]->id===$sp&&$hs[0]->first_name==='P2'&&$hs[1]->first_name==='R','Kept shareholder updated in place, new one inserted, missing one removed');
+$sdocs=$db->where('lead_id',$sb)->get('crm_lead_documents')->result();
+check_sales(count($sdocs)===1&&(int)$sdocs[0]->shareholder_id===$sp,'Kept shareholder keeps its document; removed shareholder document row deleted');
+check_sales(is_file($sroot.'crm/SH/p.pdf')&&!is_file($sroot.'crm/SH/q.pdf'),'Removed shareholder file deleted, kept one stays');
+$sx=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>1),array('EntityName'=>'Other Co'),5);
+$ms->save_shareholders($sx,array(array('first_name'=>'X','gender'=>'male')),5);
+$foreign=(int)$m->get($sx)->shareholders[0]->id;
+try {$ms->save_shareholders($sb,array(array('id'=>$foreign,'first_name'=>'Hijack','gender'=>'male')),5); throw new LogicException('foreign shareholder');} catch(Crm_rule_exception $e) {check_sales(true,'Foreign shareholder id refused');}
+check_sales($m->get($sx)->shareholders[0]->first_name==='X'&&count($m->get($sb)->shareholders)===2,'Foreign id refusal changes nothing');
+$GLOBALS['audit_fail']=true;
+try {$ms->save_shareholders($sb,array(array('id'=>$sp,'first_name'=>'P3','gender'=>'male')),5); throw new LogicException('audit');} catch(Crm_rule_exception $e) {}
+$GLOBALS['audit_fail']=false;
+check_sales(count($m->get($sb)->shareholders)===2&&$m->get($sb)->shareholders[0]->first_name==='P2'&&is_file($sroot.'crm/SH/p.pdf'),'Audit failure rolls back shareholder changes and keeps files');
+unlink($sroot.'crm/SH/p.pdf'); rmdir($sroot.'crm/SH'); rmdir($sroot.'crm'); rmdir($sroot);
 echo "CRM lead model passed.\n";

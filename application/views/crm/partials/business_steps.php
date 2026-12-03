@@ -31,6 +31,7 @@ elseif($step==='shareholders'):
         $gopts=''; foreach($enums['shareholder_gender'] as $g) $gopts.='<option value="'.$esc($g).'"'.($s->gender===$g?' selected':'').'>'.$esc($nice($g)).'</option>';
         $topts=''; foreach(array('Mr','Mrs','Miss','Dr','Rev') as $t) $topts.='<option value="'.$t.'"'.($s->title===$t?' selected':'').'>'.$t.'</option>';
         $html.='<div class="row shareholder-row border-bottom m-b-10">'
+        .'<input type="hidden" name="id[]" value="'.(isset($s->id)?(int)$s->id:'').'">'
         .'<div class="col-md-2"><label class="form-label">Title</label><select class="form-control" name="title[]"><option value="">Select</option>'.$topts.'</select></div>'
         .'<div class="col-md-3"><label class="form-label">First name</label><input class="form-control" name="first_name[]" value="'.$esc($s->first_name).'"></div>'
         .'<div class="col-md-3"><label class="form-label">Last name</label><input class="form-control" name="last_name[]" value="'.$esc($s->last_name).'"></div>'

@@ -208,7 +208,12 @@ class Crm_leads extends CI_Controller
 
     private function shareholder_rows(array $post)
     {
-        $rows = $this->rows($post, array('title', 'first_name', 'last_name', 'gender', 'nationality', 'phone_number', 'email_address', 'full_address', 'idtype', 'idnumber', 'percentage_value'));
+        $fields = array('title', 'first_name', 'last_name', 'gender', 'nationality', 'phone_number', 'email_address', 'full_address', 'idtype', 'idnumber', 'percentage_value');
+        // id[] keys each row to its stored shareholder; a row whose fields are all cleared is a removal.
+        $rows = array_values(array_filter($this->rows($post, array_merge(array('id'), $fields)), function ($row) use ($fields) {
+            foreach ($fields as $f) if ($row[$f] !== '') return true;
+            return false;
+        }));
         $allowed = (array) $this->config->item('crm_enums')['shareholder_gender'];
         foreach ($rows as $row) {
             if (!in_array($row['gender'], $allowed, true)) throw new Crm_rule_exception('Choose the gender of every shareholder.');

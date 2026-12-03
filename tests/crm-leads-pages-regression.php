@@ -104,6 +104,18 @@ $url=$run(function() use($c,$id){$c->edit($id,'application');});
 $lead=$m->get($id);
 check_sales(count($lead->applications)===1&&count($lead->applications[0]->statements)===1&&strpos($url,'application')!==false,'Application and statements saved');
 
+// Shareholders step posts id[] so re-saving keeps the rows (and the ID files that point at them).
+$GLOBALS['method']='post'; $GLOBALS['flash']=array();
+$shl=$m->create_lead(array('customer_type'=>'business','source'=>'staff'),array('EntityName'=>'Keep Co'),5);
+$GLOBALS['post']=array('id'=>array('',''),'title'=>array('Mr','Ms'),'first_name'=>array('Sam','Sue'),'last_name'=>array('P','Q'),'gender'=>array('male','female'),'nationality'=>array('',''),'phone_number'=>array('',''),'email_address'=>array('',''),'full_address'=>array('',''),'idtype'=>array('',''),'idnumber'=>array('',''),'percentage_value'=>array('60','40'));
+$run(function() use($c,$shl){$c->edit($shl,'shareholders');});
+$shs=$m->get($shl)->shareholders;
+check_sales(count($shs)===2&&$GLOBALS['flash']['success']==='Draft saved','Shareholders saved through the step');
+$GLOBALS['post']['id']=array((string)$shs[0]->id,(string)$shs[1]->id); $GLOBALS['post']['first_name']=array('Samuel','');
+$GLOBALS['post']['last_name'][1]=''; $GLOBALS['post']['gender'][1]=''; $GLOBALS['post']['percentage_value'][1]=''; $GLOBALS['post']['title'][1]='';
+$run(function() use($c,$shl){$c->edit($shl,'shareholders');});
+$shs2=$m->get($shl)->shareholders;
+check_sales(count($shs2)===1&&(int)$shs2[0]->id===(int)$shs[0]->id&&$shs2[0]->first_name==='Samuel','Re-save keeps the shareholder id; a cleared row is removed');
 // Submit: incomplete lead shows the missing list on the review step.
 $GLOBALS['flash']=array(); $GLOBALS['post']=array();
 $url=$run(function() use($c,$id){$c->submit($id);});
@@ -167,6 +179,7 @@ foreach(array(array($bi,array('personal','contacts','employment','kin','bank','k
         if(!in_array($st,array('review','documents'),true)) check_sales(strpos($out,'Crm_leads/edit/'.$pair[0]->id.'/'.$st)!==false,"Step $st form posts to its URL");
     }
 }
+check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bl,'step'=>'shareholders','steps'=>array('shareholders'=>'S'))+$common),'name="id[]" value="3"')!==false,'Shareholder rows carry their id');
 check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bl,'step'=>'entity','steps'=>array('entity'=>'E'))+$common),'Acme <b>')===false,'Detail values are escaped');
 $exist=$view('crm/existing_customer_search.php',array('kind'=>'individual','terms'=>array('name'=>'x'),'results'=>array((object)array('id'=>2,'Firstname'=>'<i>','Lastname'=>'P','PhoneNumber'=>'0'))));
 check_sales(strpos($exist,'&lt;i&gt;')!==false,'Existing search escapes names');
