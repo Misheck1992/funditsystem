@@ -216,6 +216,8 @@ check_sales(strpos($appview,'Crm_leads/delete_application/'.$bi->id)!==false&&st
 $sub_app=clone $draft_app; $sub_app->status='submitted';
 check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bi,'step'=>'application','steps'=>array('application'=>'A'),'application'=>$sub_app)+$common),'Delete this application')===false,'No delete button for a non-draft application');
 check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bl,'step'=>'shareholders','steps'=>array('shareholders'=>'S'))+$common),'name="id[]" value="3"')!==false,'Shareholder rows carry their id');
+$shview=$view('crm/lead_form.php',array('lead'=>$bl,'step'=>'shareholders','steps'=>array('shareholders'=>'S'))+$common);
+check_sales(strpos($shview,'not required')===false&&strpos($shview,'at least one shareholder')!==false,'Shareholder help text matches the completeness rule');
 check_sales(strpos($view('crm/lead_form.php',array('lead'=>$bl,'step'=>'entity','steps'=>array('entity'=>'E'))+$common),'Acme <b>')===false,'Detail values are escaped');
 $exist=$view('crm/existing_customer_search.php',array('kind'=>'individual','terms'=>array('name'=>'x'),'results'=>array((object)array('id'=>2,'Firstname'=>'<i>','Lastname'=>'P','PhoneNumber'=>'0'))));
 check_sales(strpos($exist,'&lt;i&gt;')!==false,'Existing search escapes names');

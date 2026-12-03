@@ -26,7 +26,7 @@ elseif($step==='address'):
         .$textarea('key_management_info','Key management information','col-md-6').$textarea('business_info','Business information','col-md-6').'</div>');
 elseif($step==='shareholders'):
     $blank=(object)array('title'=>'','first_name'=>'','last_name'=>'','gender'=>'','nationality'=>'','phone_number'=>'','email_address'=>'','full_address'=>'','idtype'=>'','idnumber'=>'','percentage_value'=>'');
-    $html='<p class="text-muted">Shareholder information is not required for the Off taker category, but every shareholder entered needs a gender.</p><div id="shareholder-rows">';
+    $html='<p class="text-muted">Every business lead needs at least one shareholder (Off takers included), and every shareholder entered needs a gender. Clear all of a shareholder&#039;s fields to remove them.</p><div id="shareholder-rows">';
     foreach(($lead->shareholders ?: array($blank)) as $s){
         $gopts=''; foreach($enums['shareholder_gender'] as $g) $gopts.='<option value="'.$esc($g).'"'.($s->gender===$g?' selected':'').'>'.$esc($nice($g)).'</option>';
         $topts=''; foreach(array('Mr','Mrs','Miss','Dr','Rev') as $t) $topts.='<option value="'.$t.'"'.($s->title===$t?' selected':'').'>'.$t.'</option>';
