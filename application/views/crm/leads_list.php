@@ -45,6 +45,7 @@ $pct=(int)$lead->completeness; ?>
 <td><div class="progress" style="min-width:90px"><div class="progress-bar" role="progressbar" style="width:<?= $pct ?>%" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100"><?= $pct ?>%</div></div><small class="text-muted"><?= count($missing) ?> missing</small></td>
 <td><?php if($lead->status==='sent_back'): ?><span class="badge badge-warning" title="<?= $esc($lead->sent_back_reason) ?>">Sent back</span><?php else: ?><span class="badge badge-secondary">Draft</span><?php endif; ?></td>
 <td><?= $esc($lead->updated_at) ?></td>
-<td><a class="btn btn-sm btn-light" href="<?= site_url('Crm_leads/edit/'.(int)$lead->id) ?>">Continue</a></td></tr>
+<td><a class="btn btn-sm btn-light" href="<?= site_url('Crm_leads/edit/'.(int)$lead->id) ?>">Continue</a>
+<?php if(!empty($can_delete)): ?><a class="btn btn-sm btn-outline-danger" href="<?= site_url('Crm_applications/view/'.(int)$lead->id) ?>">Review / delete</a><?php endif; ?></td></tr>
 <?php endforeach; ?>
 </tbody></table></div></div></div></div>

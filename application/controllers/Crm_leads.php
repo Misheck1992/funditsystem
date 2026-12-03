@@ -90,6 +90,8 @@ class Crm_leads extends CI_Controller
         $this->page('crm/leads_list', array(
             'leads' => $this->Crm_lead_model->list_leads($filters), 'filters' => $filters,
             'branches' => $this->db->order_by('BranchName')->get('branches')->result(), 'officers' => $this->officers(),
+            // A draft is deleted from the review screen, which needs both keys.
+            'can_delete' => has_access('Crm_applications/delete') && has_access('Crm_applications/index'),
         ));
     }
 

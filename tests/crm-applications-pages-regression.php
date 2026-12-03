@@ -162,4 +162,19 @@ $ex2=$clean; $ex2['lead']=$exl2; $ex2['customer_id_doc']=(object)array('IDType'=
 $h6=$view2($ex2);
 check_sales(strpos($h6,'Customer')!==false&&strpos($h6,'123456/78/9')!==false&&strpos($h6,'SECRETOFFICER')===false&&strpos($h6,'SECRETKIN')===false,'Existing customer shows whitelisted fields only');
 restore_error_handler();
+// Draft and sent-back leads can be opened and deleted from the review screen (real workflow model).
+$stub_wf=$test_ci->Crm_workflow_model; $real_wf=new Crm_workflow_model(); $real_wf->Crm_lead_model=$m; $test_ci->Crm_workflow_model=$real_wf;
+$test_ci->load=new class {public function helper($n) {} public function model($n) {} public function view($v,$d=array()) {$GLOBALS['views'][]=array($v,$d);}};
+foreach (array('draft','sent_back') as $st) {
+    $GLOBALS['uid']=5;
+    $dl=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('Firstname'=>'Drop'),5);
+    $db->where('id',$dl)->update('crm_leads',array('status'=>$st));
+    $GLOBALS['uid']=9; $GLOBALS['views']=array(); $GLOBALS['get']=array(); $GLOBALS['method']='get';
+    $c->view($dl);
+    $vd=$GLOBALS['views'][1][1];
+    check_sales($vd['can']['delete']===true&&$vd['can']['approve']===false,"View of a $st lead offers delete only");
+    $GLOBALS['method']='post'; $GLOBALS['post']=array('reason'=>'Abandoned'); $GLOBALS['flash']=array();
+    check_sales($run(function() use($c,$dl){$c->delete($dl);})==='Crm_applications'&&$db->where('id',$dl)->get('crm_leads')->row()->status==='deleted'&&$db->where('id',$dl)->get('crm_leads')->row()->delete_reason==='Abandoned',"Delete works on a $st lead");
+}
+$test_ci->Crm_workflow_model=$stub_wf;
 echo "CRM applications pages passed.\n";

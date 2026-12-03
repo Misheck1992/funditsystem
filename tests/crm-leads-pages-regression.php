@@ -176,6 +176,12 @@ $GLOBALS['method']='get';
 check_sales($run(function() use($c,$xl){$c->delete_application($xl);})==='Crm_leads','Delete application refuses GET');
 $GLOBALS['method']='post';
 
+// Index offers Review / delete only to users who may view and delete applications.
+$GLOBALS['method']='get'; $GLOBALS['views']=array(); $GLOBALS['get']=array(); $GLOBALS['asked']=array();
+$db->query('CREATE TEMPORARY TABLE employees (id INT PRIMARY KEY,Firstname VARCHAR(50),Lastname VARCHAR(50))');
+$c->index();
+$db->query('DROP TEMPORARY TABLE employees');
+check_sales($GLOBALS['views'][1][1]['can_delete']===true&&in_array('Crm_applications/delete',$GLOBALS['asked'],true),'Index passes can_delete from Crm_applications/delete');
 // Views.
 set_error_handler(function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);},E_WARNING|E_NOTICE);
 $render=function($file,$data){extract($data); ob_start(); require APPPATH.'views/'.$file; return ob_get_clean();};
@@ -189,6 +195,9 @@ $leads=array(
     (object)(array('id'=>3,'reference'=>'LD-2612-00003','applicant_kind'=>'existing','existing_individual_id'=>7,'customer_name'=>'Existing Person')+$base),
 );
 $html=$view('crm/leads_list.php',array('leads'=>$leads,'filters'=>array(),'branches'=>array((object)array('id'=>1,'BranchName'=>'Main')),'officers'=>array()));
+$htmld=$view('crm/leads_list.php',array('leads'=>$leads,'filters'=>array(),'branches'=>array(),'officers'=>array(),'can_delete'=>true));
+check_sales(strpos($htmld,'Crm_applications/view/1')!==false&&strpos($htmld,'Review / delete')!==false,'Review / delete link shown with the delete permission');
+check_sales(strpos($html,'Review / delete')===false,'No Review / delete link without the permission');
 // Every step of both lead kinds renders without warnings and posts to the step URL.
 $bi=$m->get($id);
 $bid=$m->create_lead(array('customer_type'=>'business','source'=>'staff'),array('EntityName'=>'Acme <b>'),5);
