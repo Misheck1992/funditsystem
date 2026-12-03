@@ -39,11 +39,22 @@ class Crm_document_model extends CI_Model
         if (!$lead) throw new Crm_rule_exception('Lead not found.');
         $this->Crm_lead_model->assert_editable($lead);
         $client_ref = isset($opts['client_ref']) && $opts['client_ref'] !== '' ? $opts['client_ref'] : null;
-        if ($client_ref !== null) {
-            $dup = $this->db->select('id')->where('client_ref', $client_ref)->get('crm_lead_documents')->row();
-            if ($dup) return (int) $dup->id;
-        }
         if (!in_array($doc_type, self::DOC_TYPES, true)) throw new Crm_rule_exception('Invalid document type.');
+        if ($client_ref !== null) {
+            $dup = $this->db->select('id,lead_id')->where('client_ref', $client_ref)->get('crm_lead_documents')->row();
+            if ($dup) {
+                if ((int) $dup->lead_id !== (int) $lead->id) throw new Crm_rule_exception('That client reference is already used.');
+                return (int) $dup->id;
+            }
+        }
+        $application_id = !empty($opts['application_id']) ? (int) $opts['application_id'] : null;
+        $shareholder_id = !empty($opts['shareholder_id']) ? (int) $opts['shareholder_id'] : null;
+        if ($application_id !== null && !$this->db->where('id', $application_id)->where('lead_id', (int) $lead->id)->count_all_results('crm_loan_applications')) {
+            throw new Crm_rule_exception('The application does not belong to this lead.');
+        }
+        if ($shareholder_id !== null && !$this->db->where('id', $shareholder_id)->where('lead_id', (int) $lead->id)->count_all_results('crm_lead_shareholders')) {
+            throw new Crm_rule_exception('The shareholder does not belong to this lead.');
+        }
         $tmp = $file['tmp_name'] ?? '';
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $tmp === '' || !is_file($tmp)) {
             throw new Crm_rule_exception('The file could not be uploaded.');
@@ -61,11 +72,11 @@ class Crm_document_model extends CI_Model
         $name = $doc_type . '_' . bin2hex(random_bytes(4)) . '.' . self::EXTENSIONS[$mime];
         if (!$this->move_file($tmp, $dir . $name)) throw new Crm_rule_exception('The file could not be stored.');
         try {
-            return $this->Crm_lead_model->atomic(function () use ($lead, $doc_type, $name, $file, $mime, $size, $opts, $client_ref, $actor_id) {
+            return $this->Crm_lead_model->atomic(function () use ($lead, $doc_type, $name, $file, $mime, $size, $application_id, $shareholder_id, $client_ref, $actor_id) {
                 $this->db->insert('crm_lead_documents', array(
                     'lead_id' => (int) $lead->id,
-                    'application_id' => !empty($opts['application_id']) ? (int) $opts['application_id'] : null,
-                    'shareholder_id' => !empty($opts['shareholder_id']) ? (int) $opts['shareholder_id'] : null,
+                    'application_id' => $application_id,
+                    'shareholder_id' => $shareholder_id,
                     'doc_type' => $doc_type, 'file_path' => 'crm/' . $lead->reference . '/' . $name,
                     'original_name' => isset($file['name']) ? substr(basename($file['name']), 0, 255) : null,
                     'mime' => $mime, 'size' => $size, 'client_ref' => $client_ref,
@@ -78,6 +89,7 @@ class Crm_document_model extends CI_Model
             });
         } catch (Throwable $e) {
             @unlink($dir . $name);
+            @rmdir($dir);
             throw $e;
         }
     }

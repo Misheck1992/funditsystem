@@ -32,14 +32,28 @@ try {
     $bad=$f($jpeg,'x.jpg'); $bad['error']=1;
     try {$d->add($lid,'id_back',$bad,array(),5); throw new LogicException('upload error');} catch(Crm_rule_exception $e) {}
     check_sales($db->count_all('crm_lead_documents')===1,'Rejected uploads leave no rows');
+    $other=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','branch_id'=>1),array('Firstname'=>'Bob'),5);
+    $oref=$m->get($other)->reference;
+    $db->insert('crm_lead_shareholders',array('lead_id'=>$other,'first_name'=>'S'));
+    $osh=$db->insert_id();
+    $db->insert('crm_loan_applications',array('lead_id'=>$other,'reference'=>'LA-X-1','status'=>'draft'));
+    $oapp=$db->insert_id();
+    foreach (array('foreign application'=>array('application_id'=>$oapp),'foreign shareholder'=>array('shareholder_id'=>$osh),'client_ref on another lead'=>array('client_ref'=>'up1')) as $label=>$o) {
+        try {$d->add($label==='client_ref on another lead'?$other:$lid,'id_back',$f($jpeg,'b.jpg'),$o,5); throw new LogicException($label);} catch(Crm_rule_exception $e) {check_sales(true,"Rejected: $label");}
+    }
+    try {$d->add($lid,'selfie',$f($jpeg,'b.jpg'),array('client_ref'=>'up1'),5); throw new LogicException('retry bad type');} catch(Crm_rule_exception $e) {}
+    check_sales(!is_dir($root.$oref)&&$db->count_all('crm_lead_documents')===1,'Failed uploads leave no row or empty folder');
+    $okid=$d->add($other,'id_back',$f($jpeg,'b.jpg'),array('shareholder_id'=>$osh,'application_id'=>$oapp),5);
+    check_sales((int)$db->where('id',$okid)->get('crm_lead_documents')->row()->shareholder_id===(int)$osh,'Own shareholder/application accepted');
     $db->where('id',$lid)->update('crm_leads',array('status'=>'submitted'));
     try {$d->add($lid,'id_back',$f($jpeg,'b.jpg'),array(),5); throw new LogicException('submitted');} catch(Crm_rule_exception $e) {check_sales($e->getMessage()==='This lead can no longer be edited.','Submitted lead rejects uploads');}
     $db->where('id',$lid)->update('crm_leads',array('status'=>'draft'));
     $GLOBALS['audit_fail']=true;
     try {$d->add($lid,'id_back',$f($jpeg,'b.jpg'),array(),5); throw new LogicException('audit');} catch(Crm_rule_exception $e) {}
     $GLOBALS['audit_fail']=false;
-    check_sales($db->count_all('crm_lead_documents')===1&&count(glob($root.$lead->reference.'/*'))===1,'Audit failure rolls back row and file');
+    check_sales($db->count_all('crm_lead_documents')===2&&count(glob($root.$lead->reference.'/*'))===1,'Audit failure rolls back row and file');
 } finally {
+    if(isset($oref)) {foreach(glob($root.$oref.'/*')?:array() as $x) unlink($x); @rmdir($root.$oref);}
     if($lead) {foreach(glob($root.$lead->reference.'/*')?:array() as $x) unlink($x); @rmdir($root.$lead->reference);}
     @rmdir($root);
     foreach(glob($tmpdir.'/*') as $x) unlink($x); rmdir($tmpdir);
