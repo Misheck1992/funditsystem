@@ -5,9 +5,10 @@ class Sales_agent_customers_model extends CI_Model
 {
     public function is_sales_agent()
     {
-        $role = $this->db->select('roles.RoleName')->from('employees')
-            ->join('roles', 'roles.id = employees.Role')
-            ->where('employees.id', (int) $this->session->userdata('user_id'))->get()->row();
+        // A plain query, not the query builder: callers apply scoping while building their own query,
+        // and a builder query here would merge into theirs.
+        $role = $this->db->query('SELECT roles.RoleName FROM employees JOIN roles ON roles.id = employees.Role WHERE employees.id = ?',
+            array((int) $this->session->userdata('user_id')))->row();
         return $role && strcasecmp(trim($role->RoleName), 'Sales Agent') === 0;
     }
 
