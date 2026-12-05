@@ -127,8 +127,12 @@ class Crm_lead_model extends CI_Model
     {
         $actor_id = (int) $actor_id;
         if (!empty($lead['client_ref'])) {
-            $dup = $this->db->select('id')->where('client_ref', $lead['client_ref'])->get('crm_leads')->row();
-            if ($dup) return (int) $dup->id;
+            // A retry returns the lead it already made, but only to someone who may see it.
+            $dup = $this->db->where('client_ref', $lead['client_ref'])->get('crm_leads')->row();
+            if ($dup) {
+                if (!$this->can_access($dup)) throw new Crm_rule_exception('Lead not found.');
+                return (int) $dup->id;
+            }
         }
         $type = $lead['customer_type'] ?? '';
         if (!in_array($type, array('individual', 'business'), true)) throw new Crm_rule_exception('Invalid customer type.');
@@ -238,6 +242,24 @@ class Crm_lead_model extends CI_Model
             $this->refresh_completeness($lead->id);
         });
     }
+    // Where the visit took place (the field app's GPS). captured_at is the first capture; a retake moves the point.
+    public function set_location($lead_id, $lat, $lng, $actor_id)
+    {
+        $lead = $this->find_lead($lead_id);
+        $this->assert_editable($lead);
+        if (!is_numeric($lat) || !is_numeric($lng) || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            throw new Crm_rule_exception('The location is not valid.');
+        }
+        $this->atomic(function () use ($lead, $lat, $lng, $actor_id) {
+            $now = date('Y-m-d H:i:s');
+            $this->db->where('id', $lead->id)->update('crm_leads', array(
+                'latitude' => round((float) $lat, 7), 'longitude' => round((float) $lng, 7),
+                'captured_at' => $lead->captured_at ?: $now, 'updated_at' => $now,
+            ));
+            $this->record_event($lead->id, 'saved', $actor_id, $lead->status, $lead->status, 'Location captured');
+        });
+    }
+
     // Front-controller uploads folder; document paths are stored relative to it.
     protected function uploads_root()
     {

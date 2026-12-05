@@ -37,9 +37,9 @@ class Crm_document_model extends CI_Model
         $actor_id = (int) $actor_id;
         $lead = $this->Crm_lead_model->get($lead_id);
         if (!$lead) throw new Crm_rule_exception('Lead not found.');
-        $this->Crm_lead_model->assert_editable($lead);
         $client_ref = isset($opts['client_ref']) && $opts['client_ref'] !== '' ? $opts['client_ref'] : null;
         if (!in_array($doc_type, self::DOC_TYPES, true)) throw new Crm_rule_exception('Invalid document type.');
+        // A retry (same client_ref) returns the document it already stored, even after submit.
         if ($client_ref !== null) {
             $dup = $this->db->select('id,lead_id')->where('client_ref', $client_ref)->get('crm_lead_documents')->row();
             if ($dup) {
@@ -47,6 +47,7 @@ class Crm_document_model extends CI_Model
                 return (int) $dup->id;
             }
         }
+        $this->Crm_lead_model->assert_editable($lead);
         $application_id = !empty($opts['application_id']) ? (int) $opts['application_id'] : null;
         $shareholder_id = !empty($opts['shareholder_id']) ? (int) $opts['shareholder_id'] : null;
         if ($application_id !== null && !$this->db->where('id', $application_id)->where('lead_id', (int) $lead->id)->count_all_results('crm_loan_applications')) {
@@ -92,6 +93,15 @@ class Crm_document_model extends CI_Model
             @rmdir($dir);
             throw $e;
         }
+    }
+
+    // The stored file of a document on a lead the user may see: [path, mime, name], or null.
+    public function file_for($document_id)
+    {
+        $doc = $this->db->where('id', (int) $document_id)->get('crm_lead_documents')->row();
+        if (!$doc || strpos($doc->file_path, '..') !== false) return null;
+        if (!$this->Crm_lead_model->get($doc->lead_id)) return null;
+        return array('path' => $this->uploads_dir() . $doc->file_path, 'mime' => $doc->mime, 'name' => $doc->original_name ?: basename($doc->file_path));
     }
 
     public function for_lead($lead_id)

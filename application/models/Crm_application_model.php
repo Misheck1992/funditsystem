@@ -69,6 +69,18 @@ class Crm_application_model extends CI_Model
     public function save_application($lead_id, array $data, $application_id, $actor_id)
     {
         $actor_id = (int) $actor_id;
+        // A retry of a create (same client_ref, no application id) returns the application it already made,
+        // even after the lead was submitted, so a tablet resending after a lost reply is not refused.
+        $retry_ref = !$application_id && isset($data['client_ref']) && $data['client_ref'] !== '' ? (string) $data['client_ref'] : null;
+        if ($retry_ref !== null) {
+            $dup = $this->db->where('client_ref', $retry_ref)->get('crm_loan_applications')->row();
+            if ($dup) {
+                $lead = $this->Crm_lead_model->get($lead_id);
+                if (!$lead) throw new Crm_rule_exception('Lead not found.');
+                if ((int) $dup->lead_id !== (int) $lead->id) throw new Crm_rule_exception('That client reference is already used.');
+                return (int) $dup->id;
+            }
+        }
         $lead = $this->editable_lead($lead_id);
         $clean = array();
         foreach (self::FIELDS as $f) {
