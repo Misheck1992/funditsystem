@@ -4,12 +4,13 @@
  * same steps, same order, same field names, so the server stores what the
  * admin would. Pure: no React Native, tested directly.
  */
-export type FieldKind = "text" | "email" | "phone" | "number" | "date" | "select" | "textarea";
+/** "phone": the admin's country code picker + number; "tel": a plain phone number (a shareholder's, as the admin asks it). */
+export type FieldKind = "text" | "email" | "phone" | "tel" | "number" | "date" | "select" | "textarea";
 
 export type OptionSource =
   | { list: string[]; nice?: boolean }
   | { enum: string }
-  | { lookup: "provinces" | "branches" | "countryNames" | "countryCodes" };
+  | { lookup: "provinces" | "branches" | "countryNames" | "countryIds" | "countryCodes" };
 
 export interface FieldSpec {
   name: string;
@@ -31,11 +32,9 @@ export interface StepSpec {
 }
 
 const f = (name: string, label: string, kind: FieldKind = "text", options?: OptionSource): FieldSpec => ({ name, label, kind, options });
-const TITLES: OptionSource = { list: ["Mr", "Mrs", "Miss", "Dr", "Rev"] };
+/** Every option list comes from the CRM (config/crm.php crm_enums), which copies the admin forms' lists. */
+const E = (name: string): OptionSource => ({ enum: name });
 const BRANCH = f("branch_id", "Branch", "select", { lookup: "branches" });
-
-const NATURE = ["Agriculture", "Mining", "Manufacturing", "Construction", "Retail Trade", "Wholesale Trade", "Transportation", "Hospitality", "Financial Services", "Real Estate", "Information Technology", "Healthcare", "Education", "Energy", "Telecommunications", "Media", "Professional Services", "Food & Beverage", "Textile & Clothing", "Import/Export", "Non-profit Organization", "Other"];
-const INDUSTRY = ["Agriculture", "Mining", "Manufacturing", "Construction", "Wholesale Trade", "Retail Trade", "Transportation", "Information Technology", "Finance", "Real Estate", "Professional Services", "Education", "Healthcare", "Arts", "Hospitality", "Public Administration", "Energy", "Telecommunications", "Media", "Other"];
 
 /** The admin's document panel (documents_panel.php): which types each step asks for. */
 export const DOC_GROUPS: Record<DocGroup, string[]> = {
@@ -71,15 +70,15 @@ export const INDIVIDUAL_STEPS: StepSpec[] = [
     key: "personal",
     title: "Personal",
     fields: [
-      f("Title", "Title", "select", TITLES),
+      f("Title", "Title", "select", E("Title")),
       f("Firstname", "First name"),
       f("Middlename", "Middle name"),
       f("Lastname", "Last name"),
       f("Gender", "Gender", "select", { enum: "Gender" }),
-      f("marital", "Marital status", "select", { list: ["Single", "Married", "Separated", "Divorced", "Widowed"] }),
+      f("marital", "Marital status", "select", E("marital")),
       f("DateOfBirth", "Date of birth", "date"),
       f("EmailAddress", "Email address", "email"),
-      f("PhoneNumber", "Phone number (with country code)", "phone"),
+      f("PhoneNumber", "Phone number", "phone"),
     ],
   },
   {
@@ -105,7 +104,7 @@ export const INDIVIDUAL_STEPS: StepSpec[] = [
       f("Profession", "Profession"),
       f("SourceOfIncome", "Source of income"),
       f("GrossMonthlyIncome", "Monthly income", "number"),
-      f("ResidentialStatus", "Residential status", "select", { list: ["Owned", "Rented"] }),
+      f("ResidentialStatus", "Residential status", "select", E("ResidentialStatus")),
       BRANCH,
     ],
   },
@@ -152,9 +151,9 @@ export const BUSINESS_STEPS: StepSpec[] = [
       f("DateOfIncorporation", "Date of incorporation", "date"),
       f("RegistrationNumber", "Registration number"),
       f("TaxIdentificationNumber", "Tax identification number"),
-      f("nature_of_business", "Nature of business", "select", { list: NATURE }),
-      f("industry_sector", "Industry sector", "select", { list: INDUSTRY }),
-      f("Country", "Country", "select", { lookup: "countryCodes" }),
+      f("nature_of_business", "Nature of business", "select", E("nature_of_business")),
+      f("industry_sector", "Industry sector", "select", E("industry_sector")),
+      f("Country", "Country", "select", { lookup: "countryIds" }),
       BRANCH,
     ],
   },
@@ -167,7 +166,7 @@ export const BUSINESS_STEPS: StepSpec[] = [
       f("province", "Province", "select", { lookup: "provinces" }),
       f("postal_code", "Postal code"),
       f("contact_email", "Contact email", "email"),
-      f("phone_number", "Phone number (with country code)", "phone"),
+      f("phone_number", "Phone number", "phone"),
       f("website", "Website"),
       f("financial_year_end", "Financial year end", "date"),
       f("casual_employees", "Casual employees", "number"),
@@ -183,15 +182,15 @@ export const BUSINESS_STEPS: StepSpec[] = [
     rows: {
       kind: "shareholders",
       fields: [
-        f("title", "Title", "select", TITLES),
+        f("title", "Title", "select", E("shareholder_title")),
         f("first_name", "First name"),
         f("last_name", "Last name"),
         f("gender", "Gender", "select", { enum: "shareholder_gender" }),
-        f("nationality", "Nationality"),
-        f("phone_number", "Phone", "phone"),
+        f("nationality", "Nationality", "select", { lookup: "countryCodes" }),
+        f("phone_number", "Phone", "tel"),
         f("email_address", "Email", "email"),
         f("full_address", "Address"),
-        f("idtype", "ID type"),
+        f("idtype", "ID type", "select", E("shareholder_idtype")),
         f("idnumber", "ID number"),
         f("percentage_value", "Share %", "number"),
       ],
@@ -207,12 +206,19 @@ export interface Lookups {
   enums?: Record<string, string[]>;
   required?: Record<string, Record<string, string>>;
   provinces?: Record<string, string>;
-  countries?: { code: string; name: string }[];
+  /** name: an individual's Country; id: a business's Country (two letters); code: a shareholder's nationality. */
+  countries?: { id: string; code: string; name: string }[];
   branches?: { id: number; code: string; name: string }[];
   doc_types?: string[];
   upload_max_kb?: number;
   loan_products?: { id: number; name: string; minimum_principal: number | null; maximum_principal: number | null; interest_min: number | null; interest_max: number | null }[];
-  currencies?: string[];
+  /** The admin loan form posts the id and shows the code. */
+  currencies?: { id: string; code: string }[];
+  enum_labels?: Record<string, string>;
+  phone_codes?: string[];
+  /** Phone field => the admin input's pattern for the number after the code. */
+  phone_fields?: Record<string, Record<string, string>>;
+  shareholder_required?: Record<string, string>;
   [key: string]: unknown;
 }
 
@@ -230,12 +236,15 @@ export function optionsFor(field: FieldSpec, lookups: Lookups): { slug: string; 
   const o = field.options;
   if (!o) return [];
   if ("list" in o) return o.list.map((v) => ({ slug: v, name: o.nice ? nice(v) : v }));
-  if ("enum" in o) return enumOptions(lookups, o.enum).map((v) => ({ slug: v, name: /^[A-Z_]+$/.test(v) || v.includes("_") ? nice(v) : v }));
+  if ("enum" in o)
+    return enumOptions(lookups, o.enum).map((v) => ({ slug: v, name: lookups.enum_labels?.[v] ?? (/^[A-Z_]+$/.test(v) || v.includes("_") ? nice(v) : v) }));
   switch (o.lookup) {
     case "provinces":
       return Object.entries(lookups.provinces ?? {}).map(([slug, name]) => ({ slug, name }));
     case "branches":
       return (lookups.branches ?? []).map((b) => ({ slug: String(b.id), name: b.name }));
+    case "countryIds":
+      return (lookups.countries ?? []).map((c) => ({ slug: c.id, name: c.name }));
     case "countryCodes":
       return (lookups.countries ?? []).map((c) => ({ slug: c.code, name: c.name }));
     case "countryNames": {
@@ -244,6 +253,31 @@ export function optionsFor(field: FieldSpec, lookups: Lookups): { slug: string; 
       return names.map((n) => ({ slug: n, name: n }));
     }
   }
+}
+
+/** A stored phone (+260971234567) as the picker shows it: the code it starts with, and the rest. */
+export function splitPhone(value: string, codes: string[]): { code: string; number: string } {
+  const v = (value ?? "").trim();
+  const code = [...codes].sort((a, b) => b.length - a.length).find((c) => v.startsWith(c));
+  return code ? { code, number: v.slice(code.length) } : { code: codes[0] ?? "+260", number: v };
+}
+
+/** As the admin joins them: code + number without spaces; an empty number means no phone. */
+export function joinPhone(code: string, number: string): string {
+  const n = (number ?? "").replace(/[\s\-().]/g, "");
+  return n === "" ? "" : `${code}${n}`;
+}
+
+/** The server's phone rule (Crm_formats::phone), as a guide before saving. null = fine or empty. */
+export function checkPhone(value: string, pattern: string, codes: string[]): string | null {
+  const v = (value ?? "").replace(/[\s\-().]/g, "");
+  if (v === "") return null;
+  const code = [...codes].sort((a, b) => b.length - a.length).find((c) => v.startsWith(c));
+  if (!code) return "Choose the country code and enter the number after it.";
+  if (!new RegExp(`^${pattern}$`).test(v.slice(code.length))) {
+    return pattern.startsWith("[789]") ? "Enter the number after the country code, starting 7, 8 or 9 (e.g. 971234567)." : "Enter at least 4 digits after the country code.";
+  }
+  return null;
 }
 
 /** As the admin's customer form: the ID's expiry date is asked for any ID type but a national ID card. */
@@ -260,17 +294,23 @@ export function missingItems(
   type: string,
   data: { details: Record<string, any>; branch_id: number | null },
   docs: { doc_type: string; shareholder_id: number | null }[],
-  shareholders: number,
-  required: Record<string, Record<string, string>>
+  shareholders: Record<string, any>[],
+  required: Record<string, Record<string, string>>,
+  shareholderRequired: Record<string, string> = {}
 ): Record<string, string> {
   const missing: Record<string, string> = {};
   for (const [key, label] of Object.entries(required[type] ?? {})) {
     let ok: boolean;
     if (key === "branch_id") ok = !!data.branch_id;
     else if (key.startsWith("doc:")) ok = docs.some((d) => d.doc_type === key.slice(4) && d.shareholder_id === null);
-    else if (key.startsWith("shareholders:")) ok = shareholders >= Number(key.slice(13));
+    else if (key.startsWith("shareholders:")) ok = shareholders.length >= Number(key.slice(13));
     else ok = String(data.details[key] ?? "").trim() !== "";
     if (!ok) missing[key] = label;
+  }
+  // As the admin's corporate form: every shareholder carries all of the admin's required details.
+  const need = Object.keys(shareholderRequired);
+  if (type === "business" && need.length && shareholders.some((h) => need.some((k) => String(h[k] ?? "").trim() === ""))) {
+    missing.shareholder_details = `Shareholder details (${Object.values(shareholderRequired).join(", ")})`;
   }
   if (type === "individual" && expiryApplies(data.details) && String(data.details.ExpiryDate ?? "").trim() === "") missing.ExpiryDate = "Expiry date";
   return missing;

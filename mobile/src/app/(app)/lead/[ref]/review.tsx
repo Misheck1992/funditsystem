@@ -22,7 +22,7 @@ export default function Review() {
   const [busy, setBusy] = useState(false);
   if (!state?.lead) return null;
   const { lead, apps, docs, lookups } = state;
-  const missing = missingForSubmit(lead, docs, apps, lookups.required ?? {});
+  const missing = missingForSubmit(lead, docs, apps, lookups.required ?? {}, lookups.shareholder_required ?? {});
   const items = Object.entries(missing);
   const editable = lead.status === "draft" || lead.status === "sent_back";
   const noLists = !lookups.required;

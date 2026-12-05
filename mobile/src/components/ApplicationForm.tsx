@@ -113,7 +113,7 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
                       label={f.label}
                       required={f.name in required}
                       value={values.currency || null}
-                      options={((lookups.currencies ?? []) as string[]).map((c) => ({ slug: c, name: c }))}
+                      options={(lookups.currencies ?? []).map((c) => ({ slug: c.id, name: c.code }))}
                       onChange={(v) => set("currency")(v ?? "")}
                       icon="currency-usd"
                     />
@@ -163,7 +163,13 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
               <Card key={i} style={{ gap: space.sm }}>
                 <View style={{ flexDirection: "row", gap: space.sm }}>
                   <View style={{ flex: 1 }}>
-                    <Field label="Month" value={s.month} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, month: v } : r)))} />
+                    <Select
+                      label="Month"
+                      value={s.month || null}
+                      options={(lookups.enums?.month ?? []).map((m) => ({ slug: m, name: m }))}
+                      onChange={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, month: v ?? "" } : r)))}
+                      icon="calendar-month-outline"
+                    />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Field label="Year" keyboardType="number-pad" value={s.year} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, year: v } : r)))} />

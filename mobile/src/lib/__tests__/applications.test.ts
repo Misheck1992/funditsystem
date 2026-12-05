@@ -74,14 +74,14 @@ describe("the loan application follows the admin's loan form for each customer t
   it("individual: the admin's order, and no off-taker", () => {
     expect(names("individual")).toEqual([
       "amount", "currency", "loan_product_id", "months", "interest", "processing_fee", "loan_date",
-      "narration", "previous_facilities", "past_loans_comment", "security_notes", "bank_statement_notes", "about_transaction", "risk_analysis",
+      "narration", "crb_search", "pacra_search", "previous_facilities", "past_loans_comment", "security_notes", "bank_statement_notes", "about_transaction", "risk_analysis",
     ]);
   });
 
   it("business: the same, with Off-Taker Corporate after the start date", () => {
     expect(names("business")).toEqual([
       "amount", "currency", "loan_product_id", "months", "interest", "processing_fee", "loan_date", "off_taker",
-      "narration", "previous_facilities", "past_loans_comment", "security_notes", "bank_statement_notes", "about_transaction", "risk_analysis",
+      "narration", "crb_search", "pacra_search", "previous_facilities", "past_loans_comment", "security_notes", "bank_statement_notes", "about_transaction", "risk_analysis",
     ]);
     expect(applicationFieldsFor("business").find((f) => f.name === "off_taker")).toMatchObject({ label: "Off-Taker Corporate", kind: "off_taker" });
   });
@@ -91,7 +91,8 @@ describe("the loan application follows the admin's loan form for each customer t
     expect([label("amount"), label("months"), label("interest"), label("processing_fee"), label("loan_date")]).toEqual([
       "Loan Amount", "Term (Months)", "Interest Rate (%)", "Processing Fee (%)", "Start Date",
     ]);
-    expect(applicationFieldsFor("individual").find((f) => f.name === "previous_facilities")).toMatchObject({ kind: "yesno" });
+    for (const n of ["crb_search", "pacra_search", "previous_facilities"]) expect(applicationFieldsFor("individual").find((f) => f.name === n)).toMatchObject({ kind: "yesno" });
+    expect([label("crb_search"), label("pacra_search")]).toEqual(["CRB Search", "PACRA Search"]);
   });
 });
 

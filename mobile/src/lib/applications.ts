@@ -50,6 +50,8 @@ export function applicationFieldsFor(type: "individual" | "business"): Applicati
     f("loan_date", "Start Date", "date"),
     ...(type === "business" ? [f("off_taker", "Off-Taker Corporate", "off_taker")] : []),
     f("narration", "Narration", "textarea"),
+    f("crb_search", "CRB Search", "yesno"),
+    f("pacra_search", "PACRA Search", "yesno"),
     f("previous_facilities", "Previous facilities", "yesno"),
     f("past_loans_comment", "Past loans comment", "textarea"),
     f("security_notes", "Security notes", "textarea"),
@@ -112,14 +114,15 @@ export function searchCustomers(customers: Customer[], query: string): Customer[
  * application or it is a repeat loan, every required term on every open one.
  */
 export function missingForSubmit(
-  lead: { data: { customer_type: string; applicant_kind: string; details: Record<string, any>; branch_id: number | null; shareholders: unknown[] } },
+  lead: { data: { customer_type: string; applicant_kind: string; details: Record<string, any>; branch_id: number | null; shareholders: Record<string, any>[] } },
   docs: { doc_type: string; shareholder_id: number | null }[],
   apps: { status: string | null; data: Record<string, any> }[],
-  required: Record<string, Record<string, string>>
+  required: Record<string, Record<string, string>>,
+  shareholderRequired: Record<string, string> = {}
 ): Record<string, string> {
   const { data } = lead;
   const missing: Record<string, string> =
-    data.applicant_kind === "existing" ? {} : missingItems(data.customer_type, data, docs, data.shareholders.length, required);
+    data.applicant_kind === "existing" ? {} : missingItems(data.customer_type, data, docs, data.shareholders, required, shareholderRequired);
   const open = apps.filter((a) => !a.status || a.status === "draft" || a.status === "sent_back");
   if (data.applicant_kind === "existing" || open.length) {
     for (const [key, label] of Object.entries(required.application ?? {})) {

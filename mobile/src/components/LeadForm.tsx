@@ -99,8 +99,9 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
     lead.data.customer_type,
     { details, branch_id: branch ? Number(branch) : null },
     docs,
-    holders.length,
-    lookups.required ?? {}
+    holders.filter((r) => Object.entries(r).some(([k, v]) => k !== "id" && v.trim() !== "")),
+    lookups.required ?? {},
+    lookups.shareholder_required ?? {}
   );
   const missingHere = step.fields.filter((f) => missing[f.name]).length;
 
@@ -152,7 +153,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
             <Section
               title={step.rows.kind === "bank" ? "Bank accounts" : "Shareholders"}
               icon={STEP_ICON[step.key]}
-              hint={step.rows.kind === "shareholders" ? "At least one shareholder, each with a gender. Clear every field of a row to remove it." : undefined}
+              hint={step.rows.kind === "shareholders" ? "At least one shareholder. As on the admin form, each needs every starred detail. Clear every field of a row to remove it." : undefined}
             >
               {rowsState[0].map((row, i) => (
                 <Card key={i} style={{ gap: space.md }}>
@@ -169,7 +170,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
                       key={f.name}
                       spec={f}
                       lookups={lookups}
-                      required={step.rows!.kind === "shareholders" && f.name === "gender"}
+                      required={step.rows!.kind === "shareholders" && f.name in (lookups.shareholder_required ?? { gender: "Gender" })}
                       value={row[f.name] ?? ""}
                       onChange={(v) => rowsState[1]((rows) => rows.map((r, j) => (j === i ? { ...r, [f.name]: v } : r)))}
                     />

@@ -1,4 +1,4 @@
-import { BUSINESS_STEPS, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, missingItems, optionsFor, type StepSpec } from "../forms";
+import { BUSINESS_STEPS, checkPhone, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, joinPhone, missingItems, optionsFor, splitPhone, type StepSpec } from "../forms";
 
 // application/config/crm.php, crm_required
 const REQUIRED = {
@@ -61,13 +61,13 @@ it("missingItems reports a document until it exists, as the server counts it", (
     Province: "Lusaka", City: "Lusaka", Profession: "Teacher", SourceOfIncome: "Salary", GrossMonthlyIncome: "9000",
     IDType: "NATIONAL_IDENTITY_CARD", IDNumber: "1" };
   const data = { details, branch_id: 1 };
-  expect(Object.keys(missingItems("individual", data, [], 0, REQUIRED))).toEqual(["doc:id_front", "doc:photograph"]);
+  expect(Object.keys(missingItems("individual", data, [], [], REQUIRED))).toEqual(["doc:id_front", "doc:photograph"]);
   // A shareholder's file does not count for the lead, as on the server.
-  expect(missingItems("individual", data, [{ doc_type: "id_front", shareholder_id: 10 }], 0, REQUIRED)["doc:id_front"]).toBe("ID document (front)");
-  expect(Object.keys(missingItems("individual", data, [{ doc_type: "id_front", shareholder_id: null }, { doc_type: "photograph", shareholder_id: null }], 0, REQUIRED))).toEqual([]);
-  expect(missingItems("individual", { details: { ...details, City: "  " }, branch_id: null }, [], 0, REQUIRED)).toMatchObject({ City: "City", branch_id: "Branch" });
-  expect(missingItems("business", { details: {}, branch_id: 1 }, [], 0, REQUIRED)["shareholders:1"]).toBe("At least one shareholder");
-  expect(missingItems("business", { details: {}, branch_id: 1 }, [], 1, REQUIRED)["shareholders:1"]).toBeUndefined();
+  expect(missingItems("individual", data, [{ doc_type: "id_front", shareholder_id: 10 }], [], REQUIRED)["doc:id_front"]).toBe("ID document (front)");
+  expect(Object.keys(missingItems("individual", data, [{ doc_type: "id_front", shareholder_id: null }, { doc_type: "photograph", shareholder_id: null }], [], REQUIRED))).toEqual([]);
+  expect(missingItems("individual", { details: { ...details, City: "  " }, branch_id: null }, [], [], REQUIRED)).toMatchObject({ City: "City", branch_id: "Branch" });
+  expect(missingItems("business", { details: {}, branch_id: 1 }, [], [], REQUIRED)["shareholders:1"]).toBe("At least one shareholder");
+  expect(missingItems("business", { details: {}, branch_id: 1 }, [], [{ first_name: "A" }], REQUIRED)["shareholders:1"]).toBeUndefined();
 });
 
 it("enum options come from the server's lists", () => {
@@ -76,12 +76,14 @@ it("enum options come from the server's lists", () => {
   expect(enumOptions(lookups, "Nope")).toEqual([]);
 });
 
-it("countries: names for individuals (Zambia first), codes for businesses, as the admin posts them", () => {
-  const lookups = { countries: [{ code: "ZM", name: "Zambia" }, { code: "MW", name: "Malawi" }], provinces: { Lusaka: "Lusaka Province" } };
+it("countries as the admin posts them: names for individuals (Zambia first), two-letter codes for businesses, numeric codes for shareholder nationality", () => {
+  const lookups = { countries: [{ id: "ZM", code: "894", name: "Zambia" }, { id: "MW", code: "454", name: "Malawi" }], provinces: { Lusaka: "Lusaka Province" } };
   const ind = INDIVIDUAL_STEPS.flatMap((s) => s.fields).find((f) => f.name === "Country")!;
   const biz = BUSINESS_STEPS.flatMap((s) => s.fields).find((f) => f.name === "Country")!;
+  const nat = BUSINESS_STEPS.find((s) => s.rows?.kind === "shareholders")!.rows!.fields.find((f) => f.name === "nationality")!;
   expect(optionsFor(ind, lookups)).toEqual([{ slug: "Zambia", name: "Zambia" }, { slug: "Malawi", name: "Malawi" }]);
   expect(optionsFor(biz, lookups)).toEqual([{ slug: "ZM", name: "Zambia" }, { slug: "MW", name: "Malawi" }]);
+  expect(optionsFor(nat, lookups)).toEqual([{ slug: "894", name: "Zambia" }, { slug: "454", name: "Malawi" }]);
   const province = INDIVIDUAL_STEPS.flatMap((s) => s.fields).find((f) => f.name === "Province")!;
   expect(optionsFor(province, lookups)).toEqual([{ slug: "Lusaka", name: "Lusaka Province" }]);
 });
@@ -95,8 +97,68 @@ describe("ID expiry date, as the admin's customer form", () => {
   it("is missing for a passport until given, as the server counts it", () => {
     const req = { individual: { Firstname: "First name" } };
     const base = { branch_id: 1 };
-    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "PASSPORT" } }, [], 0, req)).toEqual({ ExpiryDate: "Expiry date" });
-    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "PASSPORT", ExpiryDate: "2030-01-01" } }, [], 0, req)).toEqual({});
-    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "NATIONAL_IDENTITY_CARD" } }, [], 0, req)).toEqual({});
+    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "PASSPORT" } }, [], [], req)).toEqual({ ExpiryDate: "Expiry date" });
+    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "PASSPORT", ExpiryDate: "2030-01-01" } }, [], [], req)).toEqual({});
+    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "NATIONAL_IDENTITY_CARD" } }, [], [], req)).toEqual({});
   });
+});
+
+describe("option lists are the admin forms' lists, sent by the CRM", () => {
+  const all = [...INDIVIDUAL_STEPS, ...BUSINESS_STEPS].flatMap((s) => [...s.fields, ...(s.rows?.fields ?? [])]);
+  const field = (name: string, step?: string) =>
+    (step ? [...INDIVIDUAL_STEPS, ...BUSINESS_STEPS].find((s) => s.key === step)!.rows!.fields : all).find((f) => f.name === name)!;
+
+  it("takes every list from the CRM's enums, none typed into the app", () => {
+    expect(field("Title").options).toEqual({ enum: "Title" });
+    expect(field("marital").options).toEqual({ enum: "marital" });
+    expect(field("ResidentialStatus").options).toEqual({ enum: "ResidentialStatus" });
+    expect(field("nature_of_business").options).toEqual({ enum: "nature_of_business" });
+    expect(field("industry_sector").options).toEqual({ enum: "industry_sector" });
+    expect(field("title", "shareholders").options).toEqual({ enum: "shareholder_title" });
+    expect(field("idtype", "shareholders").options).toEqual({ enum: "shareholder_idtype" });
+    expect(all.filter((f) => f.options && "list" in f.options)).toEqual([]);
+  });
+
+  it("shows the admin's labels for coded values", () => {
+    const lookups = { enums: { IDType: ["NATIONAL_IDENTITY_CARD", "PASSPORT", "DRIVING_LISENCE"] }, enum_labels: { DRIVING_LISENCE: "Driving Licence", NATIONAL_IDENTITY_CARD: "National ID" } };
+    expect(optionsFor(field("IDType"), lookups)).toEqual([
+      { slug: "NATIONAL_IDENTITY_CARD", name: "National ID" },
+      { slug: "PASSPORT", name: "Passport" },
+      { slug: "DRIVING_LISENCE", name: "Driving Licence" },
+    ]);
+  });
+
+  it("uses the admin's phone picker for the customer's phones, a plain phone for a shareholder", () => {
+    expect([field("PhoneNumber").kind, field("kinPhonenumber").kind]).toEqual(["phone", "phone"]);
+    expect(BUSINESS_STEPS.find((s) => s.key === "address")!.fields.find((f) => f.name === "phone_number")!.kind).toBe("phone");
+    expect(field("phone_number", "shareholders").kind).toBe("tel");
+  });
+});
+
+describe("phones as the admin form joins them: country code + number", () => {
+  const codes = ["+260", "+27", "+263", "+265", "+258", "+267", "+264", "+243", "+255", "+254"];
+  it("splits a stored phone into code and number, with the first code for an empty one", () => {
+    expect(splitPhone("+260971234567", codes)).toEqual({ code: "+260", number: "971234567" });
+    expect(splitPhone("+27821234567", codes)).toEqual({ code: "+27", number: "821234567" });
+    expect(splitPhone("", codes)).toEqual({ code: "+260", number: "" });
+    expect(splitPhone("0971234567", codes)).toEqual({ code: "+260", number: "0971234567" });
+  });
+  it("joins them without spaces, and an empty number clears the phone", () => {
+    expect(joinPhone("+260", " 97 123-4567 ")).toBe("+260971234567");
+    expect(joinPhone("+260", "  ")).toBe("");
+  });
+  it("checks the number after the code with the admin input's pattern", () => {
+    expect(checkPhone("+260971234567", "[789][0-9]{3,}", codes)).toBeNull();
+    expect(checkPhone("+260211234567", "[789][0-9]{3,}", codes)).toMatch(/7, 8 or 9|number/i);
+    expect(checkPhone("0971234567", "[789][0-9]{3,}", codes)).toMatch(/country code/i);
+    expect(checkPhone("", "[789][0-9]{3,}", codes)).toBeNull();
+  });
+});
+
+it("missingItems: every shareholder needs the admin's required details, as the server counts it", () => {
+  const need = { title: "Title", first_name: "First name", nationality: "Nationality" };
+  const req = { business: { EntityName: "Entity name" } };
+  const full = { title: "Mr", first_name: "A", nationality: "894" };
+  expect(missingItems("business", { details: { EntityName: "X" }, branch_id: 1 }, [], [full], req, need)).toEqual({});
+  expect(missingItems("business", { details: { EntityName: "X" }, branch_id: 1 }, [], [full, { first_name: "B" }], req, need).shareholder_details).toMatch(/Title, First name, Nationality/);
 });

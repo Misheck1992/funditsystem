@@ -2,7 +2,7 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import { optionsFor, type FieldSpec, type Lookups } from "@/lib/forms";
+import { checkPhone, joinPhone, optionsFor, splitPhone, type FieldSpec, type Lookups } from "@/lib/forms";
 import { colors, radius, space, TOUCH } from "@/theme";
 import { Field, FieldIcon, FieldLabel, Icon, type IconName, Select, Text } from "./ui";
 
@@ -18,7 +18,7 @@ const parseYmd = (v: string) => {
 export function iconFor(spec: FieldSpec): IconName {
   const n = spec.name.toLowerCase();
   if (spec.kind === "email") return "email-outline";
-  if (spec.kind === "phone") return "phone-outline";
+  if (spec.kind === "phone" || spec.kind === "tel") return "phone-outline";
   if (spec.kind === "date") return "calendar-month-outline";
   if (n === "title") return "card-account-details-outline";
   if (n.includes("gender")) return "gender-male-female";
@@ -67,6 +67,8 @@ export function FormField({
       );
     case "date":
       return <DateField label={spec.label} required={required} value={value} onChange={onChange} />;
+    case "phone":
+      return <PhoneField spec={spec} value={value} onChange={onChange} lookups={lookups} required={required} />;
     default:
       return (
         <Field
@@ -75,13 +77,44 @@ export function FormField({
           value={value}
           onChangeText={onChange}
           multiline={spec.kind === "textarea"}
-          keyboardType={spec.kind === "number" ? "decimal-pad" : spec.kind === "email" ? "email-address" : spec.kind === "phone" ? "phone-pad" : "default"}
+          keyboardType={spec.kind === "number" ? "decimal-pad" : spec.kind === "email" ? "email-address" : spec.kind === "tel" ? "phone-pad" : "default"}
           autoCapitalize={spec.kind === "email" ? "none" : "sentences"}
           placeholder={`Enter ${spec.label.replace(/\s*\(.*\)$/, "").toLowerCase()}`}
           icon={spec.kind === "textarea" ? undefined : iconFor(spec)}
         />
       );
   }
+}
+
+const DEFAULT_CODES = ["+260", "+27", "+263", "+265", "+258", "+267", "+264", "+243", "+255", "+254"];
+
+/** As the admin's customer form: a country code picker and the number after it, stored joined (+260971234567). */
+function PhoneField({ spec, value, onChange, lookups, required }: { spec: FieldSpec; value: string; onChange: (v: string) => void; lookups: Lookups; required?: boolean }) {
+  const codes = lookups.phone_codes?.length ? lookups.phone_codes : DEFAULT_CODES;
+  const pattern = Object.values(lookups.phone_fields ?? {}).find((g) => g[spec.name])?.[spec.name] ?? "[0-9]{4,}";
+  const { code, number } = splitPhone(value, codes);
+  return (
+    <View style={{ gap: 6 }}>
+      <Select
+        label={`${spec.label}: country code`}
+        required={required}
+        value={code}
+        options={codes.map((c) => ({ slug: c, name: c }))}
+        onChange={(c) => onChange(joinPhone(c ?? codes[0], number))}
+        icon="earth"
+      />
+      <Field
+        label={spec.label}
+        required={required}
+        value={number}
+        onChangeText={(n) => onChange(joinPhone(code, n))}
+        keyboardType="phone-pad"
+        placeholder={pattern.startsWith("[789]") ? "971234567" : "Number after the code"}
+        error={checkPhone(value, pattern, codes)}
+        icon="phone-outline"
+      />
+    </View>
+  );
 }
 
 export function DateField({ label, required, value, onChange }: { label: string; required?: boolean; value: string; onChange: (v: string) => void }) {
