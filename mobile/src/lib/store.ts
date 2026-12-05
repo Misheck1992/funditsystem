@@ -272,3 +272,9 @@ export async function leadsByState(): Promise<Record<LeadState, LocalLead[]>> {
   }
   return out;
 }
+
+/** The server's lists (branches, products, enums, required fields…), as last downloaded. */
+export async function getLookups(): Promise<import("./forms").Lookups> {
+  const rows = await (await db()).getAllAsync<{ key: string; data: string }>("SELECT key, data FROM lookups");
+  return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.data)]));
+}
