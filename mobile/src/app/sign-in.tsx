@@ -36,7 +36,7 @@ export default function SignIn() {
   };
 
   return (
-    <AuthShell title="Fundit Field" subtitle="Sign in with your Fundit username and password.">
+    <AuthShell title="Fundit Field" subtitle="Register potential customers and capture their information in the field.">
       {officer ? (
         <Banner
           tone="amber"
@@ -47,18 +47,19 @@ export default function SignIn() {
       ) : null}
       {error ? <Banner tone="red" icon="alert-circle-outline" title={error} /> : null}
       <View style={{ gap: space.lg }}>
-        <Field label="Username" icon="account-outline" value={username} onChangeText={setUsername} autoCapitalize="none" autoComplete="username" />
+        <Field label="Username" icon="account-outline" value={username} onChangeText={setUsername} placeholder="Enter your username" autoCapitalize="none" autoComplete="username" />
         <Field
           label="Password"
           icon="lock-outline"
           value={password}
           onChangeText={setPassword}
+          placeholder="Enter your password"
           secureTextEntry
           revealable
           autoCapitalize="none"
           autoComplete="current-password"
         />
-        <Button label="Sign in" icon="login" onPress={send} busy={busy} />
+        <Button label="Sign In" icon="login" onPress={send} busy={busy} />
       </View>
     </AuthShell>
   );

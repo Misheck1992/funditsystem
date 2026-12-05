@@ -6,9 +6,10 @@ import { clearSecure, mockSecure } from "./mocks";
 
 beforeEach(clearSecure);
 
-it("accepts 4 to 6 digits only", async () => {
+it("accepts exactly 4 digits", async () => {
   await expect(setPin("123")).rejects.toThrow();
-  await expect(setPin("1234567")).rejects.toThrow();
+  await expect(setPin("12345")).rejects.toThrow();
+  await expect(setPin("123456")).rejects.toThrow();
   await expect(setPin("12a4")).rejects.toThrow();
   await setPin("1234");
   expect(await hasPin()).toBe(true);

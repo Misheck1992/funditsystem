@@ -60,7 +60,7 @@ export function Button({
 }) {
   const palette = {
     primary: { bg: colors.primary, fg: colors.paper, border: colors.primary },
-    secondary: { bg: colors.paper, fg: colors.ink, border: colors.line },
+    secondary: { bg: colors.paper, fg: colors.primary, border: colors.primary },
     quiet: { bg: "transparent", fg: colors.primary, border: "transparent" },
     danger: { bg: colors.redStrong, fg: colors.paper, border: colors.redStrong },
   }[tone];
@@ -77,7 +77,7 @@ export function Button({
           paddingHorizontal: space.lg,
           borderRadius: radius.md,
           backgroundColor: palette.bg,
-          borderWidth: tone === "quiet" ? 0 : 1.5,
+          borderWidth: tone === "quiet" ? 0 : 2,
           borderColor: palette.border,
           flexDirection: "row",
           alignItems: "center",
@@ -211,14 +211,30 @@ export function Field({
           alignItems: multiline ? "flex-start" : "center",
           minHeight: multiline ? 132 : TOUCH + 4,
           paddingHorizontal: space.md,
+          paddingLeft: icon ? 0 : space.md,
           gap: space.sm,
+          overflow: "hidden",
           backgroundColor: colors.paper,
           borderRadius: radius.md,
           borderWidth: 1.5,
           borderColor: error ? colors.red : focused ? colors.primary : colors.line,
         }}
       >
-        {icon ? <Icon name={icon} size={22} color={colors.slate} /> : null}
+        {icon ? (
+          <View
+            style={{
+              width: TOUCH,
+              alignSelf: "stretch",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: colors.actionWash,
+              borderRightWidth: 1,
+              borderRightColor: colors.line,
+            }}
+          >
+            <Icon name={icon} size={22} color={colors.primaryDeep} />
+          </View>
+        ) : null}
         <TextInput
           accessibilityLabel={label}
           value={value}

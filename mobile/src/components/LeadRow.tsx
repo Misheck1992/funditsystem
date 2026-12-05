@@ -5,7 +5,7 @@ import { leadName, type LocalLead } from "@/lib/store";
 import { colors, radius, space } from "@/theme";
 import { Icon, StatusChip, Text, type Shown } from "./ui";
 
-const LABEL: Record<Shown, string> = {
+export const LABEL: Record<Shown, string> = {
   draft: "Draft",
   waiting: "Waiting to send",
   submitted: "Submitted",

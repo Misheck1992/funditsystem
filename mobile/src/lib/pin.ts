@@ -1,5 +1,5 @@
 /**
- * The officer's PIN for this tablet: 4 to 6 digits, kept only here as a salted
+ * The officer's PIN for this tablet: 4 digits, kept only here as a salted
  * hash. Five wrong tries clear it, and a full online sign-in is then needed.
  */
 import * as Crypto from "expo-crypto";
@@ -13,7 +13,7 @@ export const MAX_TRIES = 5;
 const hash = (salt: string, pin: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
 
 export async function setPin(pin: string): Promise<void> {
-  if (!/^\d{4,6}$/.test(pin)) throw new Error("The PIN must be 4 to 6 digits.");
+  if (!/^\d{4}$/.test(pin)) throw new Error("The PIN must be 4 digits.");
   const bytes = await Crypto.getRandomBytesAsync(16);
   const salt = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   await SecureStore.setItemAsync(SALT, salt);

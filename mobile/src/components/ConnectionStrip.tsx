@@ -29,7 +29,7 @@ export function ConnectionStrip() {
   const failed = online && !expired && !state?.syncing && !!state?.error;
   const held = waiting > 0 || expired || failed;
 
-  const bg = !online ? colors.offline : held ? colors.amberStrong : colors.successStrong;
+  const bg = !online ? colors.offline : held ? colors.amberStrong : colors.primary;
 
   let right: string;
   if (expired) right = waiting ? `Sign in to send ${waiting}` : "Sign in again";

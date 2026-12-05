@@ -2,16 +2,18 @@
  * Fundit Field design tokens.
  *
  * Read outdoors in strong sun with one hand: high contrast, large type, touch
- * targets of at least 52 dp. The brand green is the Fundit admin's primary
- * (#3f991d), deepened so white text on it stays readable; amber means work is
+ * targets of at least 52 dp. The brand blue is the Fundit logo's, deepened so
+ * white text on it stays readable; amber means work is
  * waiting on the tablet; red means a reviewer sent an application back.
  */
 export const colors = {
-  primary: "#2E7315", // header, buttons, emphasis: the admin's #3f991d deepened, white on it is 5.9:1
-  primaryDeep: "#225A0F",
-  onPrimaryMuted: "#D6EBCB", // secondary text on the header
-  action: "#2E7315",
-  actionWash: "#E7F3E1",
+  primary: "#0A5CB8", // header, buttons, emphasis: the logo's blue deepened, white on it is 6.4:1
+  primaryDeep: "#073F80",
+  onPrimaryMuted: "#CFE3F8", // secondary text on the header
+  action: "#0A5CB8",
+  actionWash: "#E5F0FC",
+  skyMid: "#B9D6F6", // the sign-in screen's waves
+  skyWash: "#E2EEFB",
   paper: "#FFFFFF",
   mist: "#F4F6FA", // screen background
   tile: "#EEF1F6", // icon tiles, read-only boxes

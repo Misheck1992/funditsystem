@@ -84,7 +84,7 @@ export function AnimatedSplash({ ready, onShown, onDone }: { ready: boolean; onS
             transform: [{ scale: logo.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }) }],
           }}
         >
-          <Image source={require("@/assets/brand/fundit-logo.png")} style={{ width: LOGO - 16, height: LOGO - 16 }} contentFit="contain" />
+          <Image source={require("@/assets/brand/fundit-mark.png")} style={{ width: LOGO - 16, height: LOGO - 16 }} contentFit="contain" />
         </Animated.View>
       </View>
 

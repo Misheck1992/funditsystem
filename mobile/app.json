@@ -4,7 +4,7 @@
     "slug": "fundit-field",
     "version": "0.1.0",
     "orientation": "portrait",
-    "icon": "./assets/brand/fundit-logo.png",
+    "icon": "./assets/brand/fundit-mark.png",
     "scheme": "funditfield",
     "userInterfaceStyle": "light",
     "ios": {
@@ -16,7 +16,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/brand/fundit-logo.png"
+        "foregroundImage": "./assets/brand/fundit-mark.png"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -34,8 +34,8 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#2E7315",
-          "image": "./assets/brand/fundit-logo.png",
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/brand/fundit-mark.png",
           "imageWidth": 160
         }
       ],

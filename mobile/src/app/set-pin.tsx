@@ -1,4 +1,4 @@
-/** After sign-in: a 4 to 6 digit PIN that unlocks the app on this tablet, asked twice. */
+/** After sign-in: a 4-digit PIN that unlocks the app on this tablet, asked twice. */
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { space } from "@/theme";
 
 export default function SetPin() {
-  const { signedIn, hasPin, officer, createPin } = useAuth();
+  const { signedIn, hasPin, createPin } = useAuth();
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export default function SetPin() {
 
   const save = async () => {
     setError(null);
-    if (!/^\d{4,6}$/.test(pin)) return setError("The PIN must be 4 to 6 digits.");
+    if (!/^\d{4}$/.test(pin)) return setError("The PIN must be 4 digits.");
     if (pin !== again) return setError("The two PINs are different. Type it again.");
     setBusy(true);
     try {
@@ -34,14 +34,15 @@ export default function SetPin() {
 
   return (
     <AuthShell
-      title={officer ? `Welcome, ${officer.name}` : "Set your PIN"}
-      subtitle="Choose a PIN of 4 to 6 digits. You will use it to open the app on this tablet, also without signal."
+      title="Set Your PIN"
+      subtitle="Create a 4-digit PIN to securely access Fundit Field."
+      badge={{ icon: "dialpad", corner: "lock" }}
     >
       {error ? <Banner tone="red" icon="alert-circle-outline" title={error} /> : null}
       <View style={{ gap: space.lg }}>
-        <PinField label="PIN" value={pin} onChange={setPin} />
-        <PinField label="Same PIN again" value={again} onChange={setAgain} />
-        <Button label="Save PIN" icon="check" onPress={save} busy={busy} />
+        <PinField label="New PIN" value={pin} onChange={setPin} />
+        <PinField label="Confirm PIN" value={again} onChange={setAgain} />
+        <Button label="Set PIN" icon="check-circle-outline" onPress={save} busy={busy} />
       </View>
     </AuthShell>
   );
