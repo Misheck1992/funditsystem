@@ -114,14 +114,15 @@ class Crm_formats
     {
         $label = self::LABELS[$field] ?? $field;
         $v = preg_replace('/[\s\-().]/', '', (string) $value);
-        $codes = (array) $this->config('crm_phone_codes');
+        $codes = (array) ($this->config('crm_phone_field_codes')[$field] ?? $this->config('crm_phone_codes'));
+        $offered = $codes;
         usort($codes, function ($a, $b) { return strlen($b) - strlen($a); });
         foreach ($codes as $code) {
             if (strpos($v, $code) !== 0) continue;
             if (preg_match('/^' . $pattern . '$/', substr($v, strlen($code)))) return $v;
             break;
         }
-        self::fail($label . ' "' . $value . '" is not accepted. Choose the country code (' . implode(', ', (array) $this->config('crm_phone_codes')) . ') and enter the number after it, e.g. +260971234567.');
+        self::fail($label . ' "' . $value . '" is not accepted. Choose the country code (' . implode(', ', $offered) . ') and enter the number after it, e.g. +260971234567.');
     }
 
     private function lists($group, array $data)

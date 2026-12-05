@@ -1,4 +1,4 @@
-import { BUSINESS_STEPS, checkPhone, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, joinPhone, missingItems, optionsFor, splitPhone, type StepSpec } from "../forms";
+import { BUSINESS_STEPS, checkPhone, listsMissing, phoneCodesFor, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, joinPhone, missingItems, optionsFor, splitPhone, type StepSpec } from "../forms";
 
 // application/config/crm.php, crm_required
 const REQUIRED = {
@@ -161,4 +161,29 @@ it("missingItems: every shareholder needs the admin's required details, as the s
   const full = { title: "Mr", first_name: "A", nationality: "894" };
   expect(missingItems("business", { details: { EntityName: "X" }, branch_id: 1 }, [], [full], req, need)).toEqual({});
   expect(missingItems("business", { details: { EntityName: "X" }, branch_id: 1 }, [], [full, { first_name: "B" }], req, need).shareholder_details).toMatch(/Title, First name, Nationality/);
+});
+
+it("phone codes per field, as the admin pickers: the kin picker offers seven", () => {
+  const all = ["+260", "+27", "+263", "+265", "+258", "+267", "+264", "+243", "+255", "+254"];
+  const kin = ["+260", "+27", "+263", "+265", "+267", "+264", "+254"];
+  const lookups = { phone_codes: all, phone_field_codes: { kinPhonenumber: kin } };
+  expect(phoneCodesFor("kinPhonenumber", lookups)).toEqual(kin);
+  expect(phoneCodesFor("PhoneNumber", lookups)).toEqual(all);
+  expect(phoneCodesFor("PhoneNumber", {})).toEqual(all);
+});
+
+describe("lists the tablet has not downloaded yet", () => {
+  const business = BUSINESS_STEPS;
+  const full = {
+    enums: Object.fromEntries(["entity_type", "category", "nature_of_business", "industry_sector", "shareholder_title", "shareholder_gender", "shareholder_idtype"].map((k) => [k, ["x"]])),
+    countries: [{ id: "ZM", code: "894", name: "Zambia" }], provinces: { Lusaka: "Lusaka" }, branches: [{ id: 1, code: "B1", name: "Main" }],
+  };
+  it("none when every list a form uses is there", () => {
+    expect(listsMissing(business, full)).toEqual([]);
+  });
+  it("names a list missing from an older download, so the app fetches the lists again", () => {
+    const old = { ...full, enums: { ...full.enums, nature_of_business: undefined as any, industry_sector: [] } };
+    expect(listsMissing(business, old)).toEqual(["nature_of_business", "industry_sector"]);
+    expect(listsMissing(business, { ...full, countries: [] })).toEqual(["countries"]);
+  });
 });

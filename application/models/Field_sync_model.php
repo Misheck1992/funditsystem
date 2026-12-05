@@ -57,6 +57,7 @@ class Field_sync_model extends CI_Model
             'enum_labels' => $this->config->item('crm_enum_labels'),
             'phone_codes' => $this->config->item('crm_phone_codes'),
             'phone_fields' => $this->config->item('crm_phone_fields'),
+            'phone_field_codes' => $this->config->item('crm_phone_field_codes'),
             'shareholder_required' => $this->config->item('crm_shareholder_required'),
             'required' => $this->config->item('crm_required'),
             'doc_types' => Crm_document_model::DOC_TYPES,

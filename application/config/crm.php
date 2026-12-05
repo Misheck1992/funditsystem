@@ -76,6 +76,10 @@ $config['crm_field_lists'] = array(
 // Phones as the admin builds them: the country code chosen from this list, then the number typed after it,
 // stored together without spaces (+260971234567). Pattern = the admin input's pattern for the part after the code.
 $config['crm_phone_codes'] = array('+260', '+27', '+263', '+265', '+258', '+267', '+264', '+243', '+255', '+254');
+// A phone whose admin picker offers fewer codes than crm_phone_codes (individual_customers_form.php kin_phone_country_code).
+$config['crm_phone_field_codes'] = array(
+    'kinPhonenumber' => array('+260', '+27', '+263', '+265', '+267', '+264', '+254'),
+);
 $config['crm_phone_fields'] = array(
     'individual' => array('PhoneNumber' => '[789][0-9]{3,}', 'kinPhonenumber' => '[0-9]{4,}'),
     'business' => array('phone_number' => '[789][0-9]{3,}'),

@@ -131,6 +131,7 @@ foreach (array(
     'phone without a country code'=>array(array('PhoneNumber'=>'0971234567'),'country code'),
     'phone number not starting 7, 8 or 9'=>array(array('PhoneNumber'=>'+260211234567'),'Phone number'),
     'phone code the admin does not offer'=>array(array('PhoneNumber'=>'+44971234567'),'Phone number'),
+    'next of kin code the admin kin picker does not offer'=>array(array('kinPhonenumber'=>'+2580888123'),'Next of kin phone'),
     'driving licence spelt as the admin form spells it'=>array(array('IDType'=>'DRIVING_LICENCE'),'ID type'),
     'ID type the admin form does not offer'=>array(array('IDType'=>'WORK_PERMIT'),'ID type'),
     'title the admin form does not offer'=>array(array('Title'=>'Sir'),'Title'),

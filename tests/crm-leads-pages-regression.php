@@ -242,6 +242,8 @@ foreach(array(array($bi,array('personal','contacts','employment','kin','bank','k
 $step_html=function($lead,$st) use($view,$common){return $view('crm/lead_form.php',array('lead'=>$lead,'step'=>$st,'steps'=>array($st=>$st))+$common);};
 $h=$step_html($bi,'personal');
 check_sales(strpos($h,'name="PhoneNumber__code"')!==false&&strpos($h,'<option value="+265"')!==false&&strpos($h,'name="PhoneNumber__number"')!==false,'Phone: country code picker and number, as the admin form');
+$h=$step_html($bi,'kin');
+check_sales(strpos($h,'name="kinPhonenumber__code"')!==false&&strpos($h,'<option value="+254"')!==false&&strpos($h,'<option value="+258"')===false&&strpos($h,'<option value="+243"')===false,'Next of kin phone: the admin kin picker seven codes');
 $h=$step_html($bi,'kyc');
 check_sales(strpos($h,'value="DRIVING_LISENCE"')!==false&&strpos($h,'Driving Licence')!==false&&strpos($h,'WORK_PERMIT')===false,'ID types: the admin form\'s three, spelt as the live table accepts');
 $h=$step_html($bl,'entity');

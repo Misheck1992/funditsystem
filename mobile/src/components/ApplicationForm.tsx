@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { applicationFieldsFor, checkAgainstProduct, offTakers, type Customer, type LoanProduct } from "@/lib/applications";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS } from "@/lib/forms";
+import { useListsRefresh } from "@/lib/useListsRefresh";
 import { deleteApplication, documentsOf, getCustomers, getLookups, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
 import { colors, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
@@ -23,7 +24,12 @@ const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
 export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalApplication | null }) {
   const insets = useSafeAreaInsets();
-  const lookups = useStore(getLookups) ?? {};
+  const savedLookups = useStore(getLookups);
+  const lookups = savedLookups ?? {};
+  useListsRefresh(
+    savedLookups !== undefined,
+    [!lookups.currencies?.length && "currencies", !lookups.loan_products?.length && "loan_products", !lookups.enums?.month?.length && "month"].filter((k): k is string => !!k)
+  );
   const customers = (useStore(getCustomers) ?? []) as Customer[];
   const fields = applicationFieldsFor(lead.data.customer_type === "business" ? "business" : "individual");
   const docs = useStore(() => documentsOf(lead.client_ref), [lead.client_ref]) ?? [];

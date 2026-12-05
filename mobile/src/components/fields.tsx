@@ -2,7 +2,7 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import { checkPhone, joinPhone, optionsFor, splitPhone, type FieldSpec, type Lookups } from "@/lib/forms";
+import { checkPhone, joinPhone, optionsFor, phoneCodesFor, splitPhone, type FieldSpec, type Lookups } from "@/lib/forms";
 import { colors, radius, space, TOUCH } from "@/theme";
 import { Field, FieldIcon, FieldLabel, Icon, type IconName, Select, Text } from "./ui";
 
@@ -86,11 +86,9 @@ export function FormField({
   }
 }
 
-const DEFAULT_CODES = ["+260", "+27", "+263", "+265", "+258", "+267", "+264", "+243", "+255", "+254"];
-
 /** As the admin's customer form: a country code picker and the number after it, stored joined (+260971234567). */
 function PhoneField({ spec, value, onChange, lookups, required }: { spec: FieldSpec; value: string; onChange: (v: string) => void; lookups: Lookups; required?: boolean }) {
-  const codes = lookups.phone_codes?.length ? lookups.phone_codes : DEFAULT_CODES;
+  const codes = phoneCodesFor(spec.name, lookups);
   const pattern = Object.values(lookups.phone_fields ?? {}).find((g) => g[spec.name])?.[spec.name] ?? "[0-9]{4,}";
   const { code, number } = splitPhone(value, codes);
   return (

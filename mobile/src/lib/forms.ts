@@ -218,6 +218,8 @@ export interface Lookups {
   phone_codes?: string[];
   /** Phone field => the admin input's pattern for the number after the code. */
   phone_fields?: Record<string, Record<string, string>>;
+  /** A phone whose admin picker offers fewer codes (the next of kin's). */
+  phone_field_codes?: Record<string, string[]>;
   shareholder_required?: Record<string, string>;
   [key: string]: unknown;
 }
@@ -253,6 +255,40 @@ export function optionsFor(field: FieldSpec, lookups: Lookups): { slug: string; 
       return names.map((n) => ({ slug: n, name: n }));
     }
   }
+}
+
+export const DEFAULT_PHONE_CODES = ["+260", "+27", "+263", "+265", "+258", "+267", "+264", "+243", "+255", "+254"];
+
+/** The country codes the admin's picker offers for this phone field. */
+export function phoneCodesFor(field: string, lookups: Lookups): string[] {
+  const own = lookups.phone_field_codes?.[field];
+  if (own?.length) return own;
+  return lookups.phone_codes?.length ? lookups.phone_codes : DEFAULT_PHONE_CODES;
+}
+
+const LOOKUP_KEY = { provinces: "provinces", branches: "branches", countryNames: "countries", countryIds: "countries", countryCodes: "countries" } as const;
+
+/**
+ * The lists these steps use that the tablet's saved copy lacks (an older download, before a list moved
+ * to the server). The form fetches the lists again when any is missing, rather than show an empty choice.
+ */
+export function listsMissing(steps: StepSpec[], lookups: Lookups): string[] {
+  const missing: string[] = [];
+  const add = (k: string) => {
+    if (!missing.includes(k)) missing.push(k);
+  };
+  for (const field of steps.flatMap((s) => [...s.fields, ...(s.rows?.fields ?? [])])) {
+    const o = field.options;
+    if (!o || "list" in o) continue;
+    if ("enum" in o) {
+      if (!lookups.enums?.[o.enum]?.length) add(o.enum);
+    } else {
+      const key = LOOKUP_KEY[o.lookup];
+      const v = lookups[key] as unknown;
+      if (!v || (Array.isArray(v) ? v.length === 0 : Object.keys(v as object).length === 0)) add(key);
+    }
+  }
+  return missing;
 }
 
 /** A stored phone (+260971234567) as the picker shows it: the code it starts with, and the rest. */

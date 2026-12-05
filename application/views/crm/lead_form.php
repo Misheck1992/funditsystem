@@ -22,7 +22,9 @@ $select=function($name,$label,array $options,$col='col-md-4') use($val,$esc,$sta
 };
 // The admin form's phone: country code picker + number, joined by the controller (+260971234567).
 $phone_codes=(array)$this->config->item('crm_phone_codes');
-$phone=function($name,$label,$col='col-md-4') use($val,$esc,$star,$phone_codes){
+$phone_field_codes=(array)$this->config->item('crm_phone_field_codes');
+$phone=function($name,$label,$col='col-md-4') use($val,$esc,$star,$phone_codes,$phone_field_codes){
+    $phone_codes=$phone_field_codes[$name] ?? $phone_codes;
     $cur=$val($name); $code=$phone_codes[0]; $number=$cur;
     foreach($phone_codes as $c) if($cur!=='' && strpos($cur,$c)===0){$code=$c; $number=substr($cur,strlen($c)); break;}
     $h='<div class="'.$col.' col-sm-6"><div class="form-group"><label class="form-label">'.$esc($label).$star($name).'</label><div class="input-group">'
