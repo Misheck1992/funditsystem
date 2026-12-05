@@ -47,12 +47,67 @@ async function open(): Promise<Db> {
   return migrate(d);
 }
 
-/** Task 7 adds the leads, applications, documents, queue, customers and lookups tables. */
 const MIGRATIONS = [
   `
   CREATE TABLE meta (
     key   TEXT PRIMARY KEY NOT NULL,
     value TEXT
+  );
+  `,
+  `
+  -- One row per lead the officer works on. data is the lead as the tablet knows it (the server's
+  -- copy plus edits not yet sent); base_updated_at is the server version those edits start from.
+  CREATE TABLE leads (
+    client_ref      TEXT PRIMARY KEY NOT NULL,
+    server_id       INTEGER UNIQUE,
+    status          TEXT NOT NULL DEFAULT 'draft',
+    data            TEXT NOT NULL,
+    base_updated_at TEXT,
+    server_data     TEXT,                       -- the server's copy, when a 409 conflict waits
+    conflict        INTEGER NOT NULL DEFAULT 0,
+    parked_error    TEXT,                       -- why the server refused (422): the lead waits for an edit
+    comment         TEXT,                       -- the reviewer's send-back reason
+    updated_at      TEXT NOT NULL
+  );
+  CREATE TABLE applications (
+    client_ref      TEXT PRIMARY KEY NOT NULL,
+    lead_ref        TEXT NOT NULL,
+    server_id       INTEGER,
+    status          TEXT,
+    data            TEXT NOT NULL,
+    base_updated_at TEXT
+  );
+  CREATE INDEX applications_lead ON applications (lead_ref);
+  CREATE TABLE documents (
+    client_ref        TEXT PRIMARY KEY NOT NULL,
+    lead_ref          TEXT NOT NULL,
+    application_ref   TEXT,
+    shareholder_index INTEGER,
+    doc_type          TEXT NOT NULL,
+    uri               TEXT,                     -- the photo on the tablet, until the server has it
+    bytes             INTEGER,
+    server_id         INTEGER,
+    file_name         TEXT
+  );
+  CREATE INDEX documents_lead ON documents (lead_ref);
+  CREATE TABLE queue (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind       TEXT NOT NULL,
+    lead_ref   TEXT NOT NULL,
+    item_ref   TEXT,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    next_at    INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
+  );
+  CREATE TABLE customers (
+    id   INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (type, id)
+  );
+  CREATE TABLE lookups (
+    key  TEXT PRIMARY KEY NOT NULL,
+    data TEXT NOT NULL
   );
   `,
 ];
