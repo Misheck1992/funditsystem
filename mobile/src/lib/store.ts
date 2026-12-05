@@ -278,3 +278,62 @@ export async function getLookups(): Promise<import("./forms").Lookups> {
   const rows = await (await db()).getAllAsync<{ key: string; data: string }>("SELECT key, data FROM lookups");
   return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.data)]));
 }
+
+/** The officer's own customers, for repeat loans. */
+export async function getCustomers(): Promise<import("./applications").Customer[]> {
+  const rows = await (await db()).getAllAsync<{ data: string }>("SELECT data FROM customers");
+  return rows.map((r) => JSON.parse(r.data)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+export interface Dashboard {
+  submitted_total: number;
+  submitted_month: number;
+  approved_month: number;
+  rejected: number;
+  sent_back: number;
+}
+
+/** "My performance", as the server counted it at the last sync. */
+export async function getDashboard(): Promise<Dashboard | null> {
+  const row = await (await db()).getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key = 'dashboard'");
+  return row?.value ? JSON.parse(row.value) : null;
+}
+
+/** How a lead is named in lists: the customer's name, else its reference. */
+export function leadName(lead: Pick<LocalLead, "data">): string {
+  const { data } = lead;
+  if (data.existing_customer?.name) return data.existing_customer.name;
+  const d = data.details ?? {};
+  const name = data.customer_type === "business" ? d.EntityName : [d.Firstname, d.Lastname].filter(Boolean).join(" ");
+  return (name && String(name).trim()) || data.reference || "New lead (no name yet)";
+}
+
+export interface QueueRowView {
+  id: number;
+  kind: string;
+  lead_ref: string;
+  lead_name: string;
+  attempts: number;
+  next_at: number;
+  last_error: string | null;
+  /** Minutes until the next try after a failure; 0 when it goes on the next run. */
+  retry_minutes: number;
+}
+
+/** The send queue, for the Sync screen. */
+export async function queueItems(): Promise<QueueRowView[]> {
+  const d = await db();
+  const rows = await d.getAllAsync<any>("SELECT q.*, l.data AS lead_data FROM queue q LEFT JOIN leads l ON l.client_ref = q.lead_ref ORDER BY q.id");
+  const now = Date.now();
+  return rows.map(({ lead_data, ...q }) => ({
+    ...q,
+    lead_name: lead_data ? leadName({ data: JSON.parse(lead_data) }) : "Removed lead",
+    retry_minutes: q.next_at > now ? Math.ceil((q.next_at - now) / 60000) : 0,
+  }));
+}
+
+/** Try every waiting item again now (clears back-off). Parked and conflicting leads still wait for the officer. */
+export async function retryAll(): Promise<void> {
+  await (await db()).runAsync("UPDATE queue SET attempts = 0, next_at = 0");
+  changed();
+}

@@ -1,0 +1,69 @@
+import { checkAgainstProduct, searchCustomers, type Customer } from "../applications";
+
+const open = { id: 1, name: "Open", minimum_principal: null, maximum_principal: null, interest_min: null, interest_max: null };
+const capped = { ...open, minimum_principal: 500, maximum_principal: 5000, interest_min: 5, interest_max: 30 };
+
+describe("checkAgainstProduct mirrors the server's loan rules", () => {
+  it("refuses months 0, a negative amount and negative interest", () => {
+    expect(checkAgainstProduct(open, { amount: "1000", months: "0", interest: "10" })).toEqual(["Months must be a whole number greater than zero."]);
+    expect(checkAgainstProduct(open, { amount: "1000", months: "2.5", interest: "10" })).toEqual(["Months must be a whole number greater than zero."]);
+    expect(checkAgainstProduct(open, { amount: "-1", months: "6", interest: "10" })).toEqual(["Amount must be a number greater than zero."]);
+    expect(checkAgainstProduct(open, { amount: "1000", months: "6", interest: "-1" })).toEqual(["Interest must be a number of zero or more."]);
+  });
+
+  it("checks only the limits a product has", () => {
+    expect(checkAgainstProduct(open, { amount: "1000000", months: "12", interest: "0" })).toEqual([]);
+    expect(checkAgainstProduct(capped, { amount: "6000", months: "12", interest: "10" })).toEqual(["Amount must be between 500.00 and 5,000.00"]);
+    expect(checkAgainstProduct({ ...capped, minimum_principal: null }, { amount: "100", months: "12", interest: "10" })).toEqual([]);
+    expect(checkAgainstProduct(capped, { amount: "1000", months: "12", interest: "40" })).toEqual(["Interest must be between 5% and 30%"]);
+  });
+
+  it("leaves empty values to the missing list", () => {
+    expect(checkAgainstProduct(capped, { amount: "", months: "", interest: "" })).toEqual([]);
+    expect(checkAgainstProduct(null, { amount: "1000", months: "6", interest: "" })).toEqual([]);
+  });
+});
+
+describe("searchCustomers", () => {
+  const customers: Customer[] = [
+    { id: 1, type: "individual", name: "Mary Banda", id_number: "123456/10/1", phone: "0977123456", branch: "LSK01", approval_status: "Approved" },
+    { id: 2, type: "business", name: "Banda Farms Ltd", id_number: "TPIN-998", phone: "0966000111", branch: "LSK01", approval_status: "Approved" },
+  ];
+
+  it("finds by part of the ID number, by phone and by name, ignoring case", () => {
+    expect(searchCustomers(customers, "456/10").map((c) => c.id)).toEqual([1]);
+    expect(searchCustomers(customers, "0966").map((c) => c.id)).toEqual([2]);
+    expect(searchCustomers(customers, "banda").map((c) => c.id)).toEqual([1, 2]);
+    expect(searchCustomers(customers, "  ").map((c) => c.id)).toEqual([1, 2]);
+    expect(searchCustomers(customers, "nobody")).toEqual([]);
+  });
+});
+
+describe("missingForSubmit mirrors the server's completeness", () => {
+  const { missingForSubmit } = require("../applications");
+  const required = {
+    individual: { Firstname: "First name", branch_id: "Branch", "doc:photograph": "Photograph" },
+    application: { loan_product_id: "Loan product", amount: "Amount", months: "Months" },
+  };
+  const lead = (kind: "new" | "existing", details: object = { Firstname: "Ann" }) => ({
+    data: { customer_type: "individual", applicant_kind: kind, details, branch_id: 1, shareholders: [] },
+  });
+  const photo = [{ doc_type: "photograph", shareholder_index: null }];
+  const app = (data: object, status = "draft") => ({ status, data });
+
+  it("needs no application for a new customer, but checks every open one when there is one", () => {
+    expect(missingForSubmit(lead("new"), photo, [], required)).toEqual({});
+    expect(missingForSubmit(lead("new"), photo, [app({ loan_product_id: 1, amount: "1000" })], required)).toEqual({ months: "Months" });
+    // A submitted application is not open: only open ones count.
+    expect(missingForSubmit(lead("new"), photo, [app({}, "submitted")], required)).toEqual({});
+  });
+
+  it("a repeat loan needs a complete application and no customer fields", () => {
+    expect(missingForSubmit(lead("existing", {}), [], [], required)).toEqual({ loan_product_id: "Loan product", amount: "Amount", months: "Months" });
+    expect(missingForSubmit(lead("existing", {}), [], [app({ loan_product_id: 1, amount: "5", months: "3" })], required)).toEqual({});
+  });
+
+  it("reports customer fields and documents for a new customer", () => {
+    expect(missingForSubmit(lead("new", {}), [], [], required)).toEqual({ Firstname: "First name", "doc:photograph": "Photograph" });
+  });
+});

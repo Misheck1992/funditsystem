@@ -1,0 +1,180 @@
+/**
+ * A loan application on a lead, as on the admin's application step: product
+ * and terms, notes, the bank statement summary, and supporting documents.
+ * Terms are checked against the product's limits before saving.
+ */
+import { router } from "expo-router";
+import { useState } from "react";
+import { ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { APPLICATION_FIELDS, checkAgainstProduct, type LoanProduct } from "@/lib/applications";
+import { useStore } from "@/lib/events";
+import { DOC_GROUPS } from "@/lib/forms";
+import { deleteApplication, documentsOf, getLookups, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
+import { colors, space } from "@/theme";
+import { DocumentCapture } from "./DocumentCapture";
+import { DateField } from "./fields";
+import { BottomBar, Card, Page, ScreenHeader } from "./Screen";
+import { toast } from "./Toast";
+import { Banner, Button, Field, Section, Select, Text } from "./ui";
+
+type Statement = { month: string; year: string; credit: string; debit: string };
+const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalApplication | null }) {
+  const insets = useSafeAreaInsets();
+  const lookups = useStore(getLookups) ?? {};
+  const docs = useStore(() => documentsOf(lead.client_ref), [lead.client_ref]) ?? [];
+  const [appRef, setAppRef] = useState<string | null>(app?.client_ref ?? null);
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const v: Record<string, string> = { loan_product_id: str(app?.data.loan_product_id) };
+    for (const f of APPLICATION_FIELDS) v[f.name] = str(app?.data[f.name]);
+    return v;
+  });
+  const [statements, setStatements] = useState<Statement[]>(() =>
+    (app?.data.statements ?? []).map((s: any) => ({ month: str(s.month), year: str(s.year), credit: str(s.credit), debit: str(s.debit) }))
+  );
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const products = (lookups.loan_products ?? []) as LoanProduct[];
+  const product = products.find((p) => String(p.id) === values.loan_product_id) ?? null;
+  const required = lookups.required?.application ?? {};
+  const editable = (lead.status === "draft" || lead.status === "sent_back") && (!app?.status || app.status === "draft" || app.status === "sent_back");
+  const maxKb = lookups.upload_max_kb ?? 5120;
+  const set = (k: string) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
+
+  async function save(then: "stay" | "back") {
+    const problems = checkAgainstProduct(product, values);
+    setErrors(problems);
+    if (problems.length) return;
+    setSaving(true);
+    try {
+      const rows = statements.filter((s) => Object.values(s).some((v) => v.trim() !== ""));
+      const data = { ...(app?.data ?? {}), ...values, loan_product_id: values.loan_product_id ? Number(values.loan_product_id) : null, statements: rows };
+      const ref = await saveApplication(lead.client_ref, appRef, data);
+      setAppRef(ref);
+      if (then === "back") router.back();
+      else toast("Application saved");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not save.", "failure");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (!appRef) return router.back();
+    await deleteApplication(appRef);
+    toast("Application removed");
+    router.back();
+  }
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScreenHeader title="Loan application" subtitle={app?.data.reference ?? null} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+        <Page style={{ padding: space.lg, gap: space.md }}>
+          {!editable ? <Banner tone="amber" icon="lock-outline" title="This application can no longer be edited" /> : null}
+          {errors.length ? <Banner tone="red" icon="alert-circle-outline" title="Check the loan terms" body={errors.join("\n")} /> : null}
+
+          <Section title="Loan">
+            <Select
+              label="Loan product"
+              required={"loan_product_id" in required}
+              value={values.loan_product_id || null}
+              options={products.map((p) => ({ slug: String(p.id), name: p.name }))}
+              onChange={(v) => set("loan_product_id")(v ?? "")}
+              emptyHint="The products have not been downloaded yet. Connect once to get them."
+            />
+            {product ? (
+              <Text variant="caption" color={colors.slate}>
+                {[
+                  product.minimum_principal !== null || product.maximum_principal !== null
+                    ? `Amount ${product.minimum_principal ?? "any"} to ${product.maximum_principal ?? "any"}`
+                    : null,
+                  product.interest_min !== null || product.interest_max !== null ? `interest ${product.interest_min ?? "any"}% to ${product.interest_max ?? "any"}%` : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || "No limits on this product."}
+              </Text>
+            ) : null}
+            {APPLICATION_FIELDS.map((f) =>
+              f.name === "currency" ? (
+                <Select
+                  key={f.name}
+                  label={f.label}
+                  required={f.name in required}
+                  value={values.currency || null}
+                  options={((lookups.currencies ?? []) as string[]).map((c) => ({ slug: c, name: c }))}
+                  onChange={(v) => set("currency")(v ?? "")}
+                />
+              ) : f.kind === "date" ? (
+                <DateField key={f.name} label={f.label} required={f.name in required} value={values[f.name]} onChange={set(f.name)} />
+              ) : (
+                <Field
+                  key={f.name}
+                  label={f.label}
+                  required={f.name in required}
+                  value={values[f.name]}
+                  onChangeText={set(f.name)}
+                  multiline={f.kind === "textarea"}
+                  keyboardType={f.kind === "number" ? "decimal-pad" : "default"}
+                />
+              )
+            )}
+          </Section>
+
+          <Section title="Bank statement summary" hint="One row per month.">
+            {statements.map((s, i) => (
+              <Card key={i} style={{ gap: space.sm }}>
+                <View style={{ flexDirection: "row", gap: space.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Field label="Month" value={s.month} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, month: v } : r)))} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Field label="Year" keyboardType="number-pad" value={s.year} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, year: v } : r)))} />
+                  </View>
+                </View>
+                <View style={{ flexDirection: "row", gap: space.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Field label="Credit" keyboardType="decimal-pad" value={s.credit} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, credit: v } : r)))} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Field label="Debit" keyboardType="decimal-pad" value={s.debit} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, debit: v } : r)))} />
+                  </View>
+                </View>
+                {editable ? <Button label="Remove month" tone="quiet" icon="delete-outline" onPress={() => setStatements((rows) => rows.filter((_, j) => j !== i))} /> : null}
+              </Card>
+            ))}
+            {editable ? (
+              <Button label="Add month" tone="secondary" icon="plus" onPress={() => setStatements((rows) => [...rows, { month: "", year: "", credit: "", debit: "" }])} />
+            ) : null}
+          </Section>
+
+          <Section title="Supporting documents">
+            {appRef ? (
+              DOC_GROUPS.application.map((t) => (
+                <DocumentCapture key={t} leadRef={lead.client_ref} docType={t} docs={docs} maxKb={maxKb} applicationRef={appRef} disabled={!editable} />
+              ))
+            ) : (
+              <Text color={colors.slate}>Save the application first, then attach payslips, statements, records and collateral photos.</Text>
+            )}
+          </Section>
+
+          {editable && appRef && (!app?.status || app.status === "draft") ? (
+            <Button label="Remove this application" tone="danger" icon="delete-outline" onPress={remove} />
+          ) : null}
+        </Page>
+      </ScrollView>
+      {editable ? (
+        <BottomBar>
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            <Button label="Save" tone="secondary" icon="content-save-outline" onPress={() => save("stay")} busy={saving} style={{ flex: 1 }} />
+            <Button label="Save and close" icon="check" onPress={() => save("back")} disabled={saving} style={{ flex: 1 }} />
+          </View>
+        </BottomBar>
+      ) : null}
+    </View>
+  );
+}
