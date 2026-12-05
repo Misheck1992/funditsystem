@@ -97,14 +97,17 @@ class Field_sync_model extends CI_Model
             $out[] = array(
                 'id' => (int) $c->id, 'type' => 'individual', 'name' => trim($c->Firstname . ' ' . $c->Lastname),
                 'id_number' => $c->id_number, 'phone' => $c->PhoneNumber, 'branch' => $c->Branch, 'approval_status' => $c->approval_status,
+                'category' => null,
             );
         }
-        $rows = $this->db->select('id, EntityName, RegistrationNumber, phone_number, Branch, approval_status')
+        $rows = $this->db->select('id, EntityName, RegistrationNumber, phone_number, Branch, approval_status, category')
             ->where('added_by', $uid)->order_by('id')->get('corporate_customers')->result();
         foreach ($rows as $c) {
             $out[] = array(
                 'id' => (int) $c->id, 'type' => 'business', 'name' => $c->EntityName,
                 'id_number' => $c->RegistrationNumber, 'phone' => $c->phone_number, 'branch' => $c->Branch, 'approval_status' => $c->approval_status,
+                // client or off_taker: the app offers the officer's approved off-takers on business loans.
+                'category' => $c->category,
             );
         }
         return $out;

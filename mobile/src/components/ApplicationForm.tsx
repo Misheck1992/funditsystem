@@ -7,10 +7,10 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { APPLICATION_FIELDS, checkAgainstProduct, type LoanProduct } from "@/lib/applications";
+import { applicationFieldsFor, checkAgainstProduct, offTakers, type Customer, type LoanProduct } from "@/lib/applications";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS } from "@/lib/forms";
-import { deleteApplication, documentsOf, getLookups, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
+import { deleteApplication, documentsOf, getCustomers, getLookups, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
 import { colors, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
 import { DateField } from "./fields";
@@ -24,11 +24,13 @@ const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalApplication | null }) {
   const insets = useSafeAreaInsets();
   const lookups = useStore(getLookups) ?? {};
+  const customers = (useStore(getCustomers) ?? []) as Customer[];
+  const fields = applicationFieldsFor(lead.data.customer_type === "business" ? "business" : "individual");
   const docs = useStore(() => documentsOf(lead.client_ref), [lead.client_ref]) ?? [];
   const [appRef, setAppRef] = useState<string | null>(app?.client_ref ?? null);
   const [values, setValues] = useState<Record<string, string>>(() => {
     const v: Record<string, string> = { loan_product_id: str(app?.data.loan_product_id) };
-    for (const f of APPLICATION_FIELDS) v[f.name] = str(app?.data[f.name]);
+    for (const f of applicationFieldsFor("business")) v[f.name] = str(app?.data[f.name]);
     return v;
   });
   const [statements, setStatements] = useState<Statement[]>(() =>
@@ -78,51 +80,82 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
           {!editable ? <Banner tone="amber" icon="lock-outline" title="This application can no longer be edited" /> : null}
           {errors.length ? <Banner tone="red" icon="alert-circle-outline" title="Check the loan terms" body={errors.join("\n")} /> : null}
 
-          <Section title="Loan">
-            <Select
-              label="Loan product"
-              required={"loan_product_id" in required}
-              value={values.loan_product_id || null}
-              options={products.map((p) => ({ slug: String(p.id), name: p.name }))}
-              onChange={(v) => set("loan_product_id")(v ?? "")}
-              emptyHint="The products have not been downloaded yet. Connect once to get them."
-            />
-            {product ? (
-              <Text variant="caption" color={colors.slate}>
-                {[
-                  product.minimum_principal !== null || product.maximum_principal !== null
-                    ? `Amount ${product.minimum_principal ?? "any"} to ${product.maximum_principal ?? "any"}`
-                    : null,
-                  product.interest_min !== null || product.interest_max !== null ? `interest ${product.interest_min ?? "any"}% to ${product.interest_max ?? "any"}%` : null,
-                ]
-                  .filter(Boolean)
-                  .join(", ") || "No limits on this product."}
-              </Text>
-            ) : null}
-            {APPLICATION_FIELDS.map((f) =>
-              f.name === "currency" ? (
-                <Select
-                  key={f.name}
-                  label={f.label}
-                  required={f.name in required}
-                  value={values.currency || null}
-                  options={((lookups.currencies ?? []) as string[]).map((c) => ({ slug: c, name: c }))}
-                  onChange={(v) => set("currency")(v ?? "")}
-                />
-              ) : f.kind === "date" ? (
-                <DateField key={f.name} label={f.label} required={f.name in required} value={values[f.name]} onChange={set(f.name)} />
-              ) : (
-                <Field
-                  key={f.name}
-                  label={f.label}
-                  required={f.name in required}
-                  value={values[f.name]}
-                  onChangeText={set(f.name)}
-                  multiline={f.kind === "textarea"}
-                  keyboardType={f.kind === "number" ? "decimal-pad" : "default"}
-                />
-              )
-            )}
+          <Section title="Loan" icon="cash-multiple" hint={lead.data.customer_type === "business" ? "Business loan, as the admin's corporate loan form." : "Individual loan, as the admin's loan form."}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.lg }}>
+              {fields.map((f) => (
+                <View key={f.name} style={{ flexGrow: 1, flexBasis: f.kind === "textarea" ? "100%" : 280 }}>
+                  {f.kind === "product" ? (
+                    <View style={{ gap: space.xs }}>
+                      <Select
+                        label={f.label}
+                        required={"loan_product_id" in required}
+                        value={values.loan_product_id || null}
+                        options={products.map((p) => ({ slug: String(p.id), name: p.name }))}
+                        onChange={(v) => set("loan_product_id")(v ?? "")}
+                        emptyHint="The products have not been downloaded yet. Connect once to get them."
+                        icon="package-variant-closed"
+                      />
+                      {product ? (
+                        <Text variant="caption" color={colors.slate}>
+                          {[
+                            product.minimum_principal !== null || product.maximum_principal !== null
+                              ? `Amount ${product.minimum_principal ?? "any"} to ${product.maximum_principal ?? "any"}`
+                              : null,
+                            product.interest_min !== null || product.interest_max !== null ? `interest ${product.interest_min ?? "any"}% to ${product.interest_max ?? "any"}%` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "No limits on this product."}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : f.kind === "currency" ? (
+                    <Select
+                      label={f.label}
+                      required={f.name in required}
+                      value={values.currency || null}
+                      options={((lookups.currencies ?? []) as string[]).map((c) => ({ slug: c, name: c }))}
+                      onChange={(v) => set("currency")(v ?? "")}
+                      icon="currency-usd"
+                    />
+                  ) : f.kind === "off_taker" ? (
+                    <Select
+                      label={f.label}
+                      required={f.name in required}
+                      value={values.off_taker || null}
+                      options={offTakers(customers).map((c) => ({ slug: String(c.id), name: c.name }))}
+                      onChange={(v) => set("off_taker")(v ?? "")}
+                      emptyHint="No approved off-takers yet. Register the off-taker as a Business with the category Off taker; it appears here once approved."
+                      icon="domain"
+                    />
+                  ) : f.kind === "yesno" ? (
+                    <Select
+                      label={f.label}
+                      required={f.name in required}
+                      value={values[f.name] || null}
+                      options={[
+                        { slug: "Yes", name: "Yes" },
+                        { slug: "No", name: "No" },
+                      ]}
+                      onChange={(v) => set(f.name)(v ?? "")}
+                      icon="history"
+                    />
+                  ) : f.kind === "date" ? (
+                    <DateField label={f.label} required={f.name in required} value={values[f.name]} onChange={set(f.name)} />
+                  ) : (
+                    <Field
+                      label={f.label}
+                      required={f.name in required}
+                      value={values[f.name]}
+                      onChangeText={set(f.name)}
+                      multiline={f.kind === "textarea"}
+                      keyboardType={f.kind === "number" ? "decimal-pad" : "default"}
+                      placeholder={f.kind === "textarea" ? undefined : `Enter ${f.label.replace(/\s*\(.*\)$/, "").toLowerCase()}`}
+                      icon={f.kind === "number" ? "numeric" : undefined}
+                    />
+                  )}
+                </View>
+              ))}
+            </View>
           </Section>
 
           <Section title="Bank statement summary" hint="One row per month.">

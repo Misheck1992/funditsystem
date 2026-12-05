@@ -21,25 +21,52 @@ export interface Customer {
   phone: string | null;
   branch: string | null;
   approval_status: string | null;
+  /** Business customers: "client" or "off_taker"; null for individuals. */
+  category?: string | null;
 }
 
-/** The application fields the server stores (Crm_application_model::FIELDS), as the admin form shows them. */
-export const APPLICATION_FIELDS: { name: string; label: string; kind: "number" | "text" | "date" | "textarea" }[] = [
-  { name: "amount", label: "Amount", kind: "number" },
-  { name: "months", label: "Months", kind: "number" },
-  { name: "interest", label: "Interest %", kind: "number" },
-  { name: "currency", label: "Currency", kind: "text" },
-  { name: "loan_date", label: "Loan date", kind: "date" },
-  { name: "processing_fee", label: "Processing fee", kind: "number" },
-  { name: "off_taker", label: "Off taker", kind: "text" },
-  { name: "narration", label: "Narration (purpose)", kind: "textarea" },
-  { name: "previous_facilities", label: "Previous facilities", kind: "textarea" },
-  { name: "past_loans_comment", label: "Past loans comment", kind: "textarea" },
-  { name: "security_notes", label: "Security notes", kind: "textarea" },
-  { name: "bank_statement_notes", label: "Bank statement notes", kind: "textarea" },
-  { name: "about_transaction", label: "About the transaction", kind: "textarea" },
-  { name: "risk_analysis", label: "Risk analysis", kind: "textarea" },
-];
+export type ApplicationFieldKind = "number" | "text" | "date" | "textarea" | "product" | "currency" | "off_taker" | "yesno";
+export interface ApplicationField {
+  name: string;
+  label: string;
+  kind: ApplicationFieldKind;
+}
+
+const f = (name: string, label: string, kind: ApplicationFieldKind): ApplicationField => ({ name, label, kind });
+
+/**
+ * The loan application as the admin's loan form shows it (views/loan/loan_application.php):
+ * the same order and labels for both tabs, with "Off-Taker Corporate" after the start date on the
+ * corporate tab only. Only the fields the CRM stores (Crm_application_model::FIELDS) are asked.
+ */
+export function applicationFieldsFor(type: "individual" | "business"): ApplicationField[] {
+  return [
+    f("amount", "Loan Amount", "number"),
+    f("currency", "Currency", "currency"),
+    f("loan_product_id", "Loan Product", "product"),
+    f("months", "Term (Months)", "number"),
+    f("interest", "Interest Rate (%)", "number"),
+    f("processing_fee", "Processing Fee (%)", "number"),
+    f("loan_date", "Start Date", "date"),
+    ...(type === "business" ? [f("off_taker", "Off-Taker Corporate", "off_taker")] : []),
+    f("narration", "Narration", "textarea"),
+    f("previous_facilities", "Previous facilities", "yesno"),
+    f("past_loans_comment", "Past loans comment", "textarea"),
+    f("security_notes", "Security notes", "textarea"),
+    f("bank_statement_notes", "Bank statement notes", "textarea"),
+    f("about_transaction", "About the transaction", "textarea"),
+    f("risk_analysis", "Risk analysis", "textarea"),
+  ];
+}
+
+/**
+ * The off-takers an officer may put on a business loan: approved business customers of the
+ * "off_taker" category that the officer registered (the server sends only the officer's own customers,
+ * and refuses any other off-taker).
+ */
+export function offTakers(customers: Customer[]): Customer[] {
+  return customers.filter((c) => c.type === "business" && c.category === "off_taker" && (c.approval_status ?? "").toLowerCase() === "approved");
+}
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const given = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";

@@ -25,7 +25,7 @@ $db->query("CREATE TEMPORARY TABLE menuitems (id INT AUTO_INCREMENT PRIMARY KEY,
 $db->query("CREATE TEMPORARY TABLE activity_logger (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,activity TEXT,activity_cate VARCHAR(50),old_data TEXT,new_data TEXT)");
 $db->query('CREATE TEMPORARY TABLE individual_customers (id INT PRIMARY KEY,ClientId INT,Firstname VARCHAR(50),Middlename VARCHAR(50),Lastname VARCHAR(50),PhoneNumber VARCHAR(30),EmailAddress VARCHAR(100),Branch VARCHAR(200),approval_status VARCHAR(20),added_by VARCHAR(200))');
 $db->query('CREATE TEMPORARY TABLE proofofidentity (id INT AUTO_INCREMENT PRIMARY KEY,IDType VARCHAR(30),IDNumber VARCHAR(40),ClientId INT)');
-$db->query('CREATE TEMPORARY TABLE corporate_customers (id INT PRIMARY KEY,EntityName VARCHAR(100),RegistrationNumber VARCHAR(100),TaxIdentificationNumber VARCHAR(100),phone_number VARCHAR(30),contact_email VARCHAR(100),Branch VARCHAR(255),approval_status VARCHAR(20),added_by INT)');
+$db->query('CREATE TEMPORARY TABLE corporate_customers (id INT PRIMARY KEY,EntityName VARCHAR(100),RegistrationNumber VARCHAR(100),TaxIdentificationNumber VARCHAR(100),phone_number VARCHAR(30),contact_email VARCHAR(100),Branch VARCHAR(255),approval_status VARCHAR(20),added_by INT,category VARCHAR(20))');
 $db->query('CREATE TEMPORARY TABLE branches (id INT PRIMARY KEY,Code VARCHAR(10),BranchName VARCHAR(50))');
 $db->query('CREATE TEMPORARY TABLE loan_products (loan_product_id INT PRIMARY KEY,product_name VARCHAR(50),minimum_principal DECIMAL(18,2) NULL,maximum_principal DECIMAL(18,2) NULL,interest_min DECIMAL(8,2) NULL,interest_max DECIMAL(8,2) NULL)');
 $db->query('CREATE TEMPORARY TABLE geo_countries (id INT,name VARCHAR(50),code VARCHAR(5))');
@@ -42,7 +42,7 @@ $db->query("INSERT INTO geo_countries VALUES (1,'Zambia','ZM')");
 $db->query("INSERT INTO currencies VALUES (1,'ZMW','Zambian Kwacha'),(2,'USD','US Dollar')");
 $db->query("INSERT INTO individual_customers VALUES (1,501,'Mine','','Customer','0977','', '1','APPROVED','7'),(2,502,'Theirs','','Person','0966','','1','APPROVED','8'),(3,503,'Gone','','Away','0955','','1','Rejected','7')");
 $db->query("INSERT INTO proofofidentity (IDType,IDNumber,ClientId) VALUES ('NATIONAL_IDENTITY_CARD','111111/11/1',501)");
-$db->query("INSERT INTO corporate_customers VALUES (1,'Mine Ltd','REG-1','TIN','0211','a@b.c','1','APPROVED',7)");
+$db->query("INSERT INTO corporate_customers VALUES (1,'Mine Ltd','REG-1','TIN','0211','a@b.c','1','APPROVED',7,'off_taker')");
 
 function log_activity($data) { return get_instance()->db->insert('activity_logger',$data); }
 $GLOBALS['logged']=array();

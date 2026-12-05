@@ -104,4 +104,13 @@ $GLOBALS['audit_fail']=false;
 check_sales(count($m->get($sb)->shareholders)===2&&$m->get($sb)->shareholders[0]->first_name==='P2'&&is_file($sroot.'crm/SH/p.pdf'),'Audit failure rolls back shareholder changes and keeps files');
 unlink($sroot.'crm/SH/p.pdf'); rmdir($sroot.'crm/SH'); rmdir($sroot.'crm'); rmdir($sroot);
 $db->where('lead_id',$sb)->delete('crm_lead_documents'); // tests that build on this file count documents from zero
+// ID expiry, as the admin's customer form: not asked for a national ID card, required for any other ID type.
+$xid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','client_ref'=>'expiry','branch_id'=>1),array('Firstname'=>'Exp'),5);
+check_sales(!isset($m->refresh_completeness($xid)['missing']['ExpiryDate']),'No ID type yet: no expiry asked');
+$m->save_details($xid,array('IDType'=>'NATIONAL_IDENTITY_CARD'),5);
+check_sales(!isset($m->refresh_completeness($xid)['missing']['ExpiryDate']),'A national ID card needs no expiry date');
+$m->save_details($xid,array('IDType'=>'PASSPORT'),5);
+check_sales(($m->refresh_completeness($xid)['missing']['ExpiryDate'] ?? null)==='Expiry date','A passport needs its expiry date');
+$m->save_details($xid,array('ExpiryDate'=>'2030-01-01'),5);
+check_sales(!isset($m->refresh_completeness($xid)['missing']['ExpiryDate']),'Expiry date given: no longer missing');
 echo "CRM lead model passed.\n";

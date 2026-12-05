@@ -1,4 +1,4 @@
-import { checkAgainstProduct, searchCustomers, type Customer } from "../applications";
+import { applicationFieldsFor, checkAgainstProduct, offTakers, searchCustomers, type Customer } from "../applications";
 
 const open = { id: 1, name: "Open", minimum_principal: null, maximum_principal: null, interest_min: null, interest_max: null };
 const capped = { ...open, minimum_principal: 500, maximum_principal: 5000, interest_min: 5, interest_max: 30 };
@@ -65,5 +65,40 @@ describe("missingForSubmit mirrors the server's completeness", () => {
 
   it("reports customer fields and documents for a new customer", () => {
     expect(missingForSubmit(lead("new", {}), [], [], required)).toEqual({ Firstname: "First name", "doc:photograph": "Photograph" });
+  });
+});
+
+describe("the loan application follows the admin's loan form for each customer type", () => {
+  const names = (t: "individual" | "business") => applicationFieldsFor(t).map((f) => f.name);
+
+  it("individual: the admin's order, and no off-taker", () => {
+    expect(names("individual")).toEqual([
+      "amount", "currency", "loan_product_id", "months", "interest", "processing_fee", "loan_date",
+      "narration", "previous_facilities", "past_loans_comment", "security_notes", "bank_statement_notes", "about_transaction", "risk_analysis",
+    ]);
+  });
+
+  it("business: the same, with Off-Taker Corporate after the start date", () => {
+    expect(names("business")).toEqual([
+      "amount", "currency", "loan_product_id", "months", "interest", "processing_fee", "loan_date", "off_taker",
+      "narration", "previous_facilities", "past_loans_comment", "security_notes", "bank_statement_notes", "about_transaction", "risk_analysis",
+    ]);
+    expect(applicationFieldsFor("business").find((f) => f.name === "off_taker")).toMatchObject({ label: "Off-Taker Corporate", kind: "off_taker" });
+  });
+
+  it("uses the admin's labels, and previous facilities is Yes or No", () => {
+    const label = (n: string) => applicationFieldsFor("individual").find((f) => f.name === n)?.label;
+    expect([label("amount"), label("months"), label("interest"), label("processing_fee"), label("loan_date")]).toEqual([
+      "Loan Amount", "Term (Months)", "Interest Rate (%)", "Processing Fee (%)", "Start Date",
+    ]);
+    expect(applicationFieldsFor("individual").find((f) => f.name === "previous_facilities")).toMatchObject({ kind: "yesno" });
+  });
+});
+
+describe("offTakers: only the officer's own approved off-takers", () => {
+  const c = (id: number, extra: Partial<Customer>): Customer => ({ id, type: "business", name: `C${id}`, id_number: null, phone: null, branch: null, approval_status: "Approved", category: "off_taker", ...extra });
+  it("keeps approved business off-takers and drops clients, unapproved ones and individuals", () => {
+    const list = [c(1, {}), c(2, { category: "client" }), c(3, { approval_status: "Not Approved" }), c(4, { type: "individual", category: null }), c(5, { approval_status: "APPROVED" })];
+    expect(offTakers(list).map((x) => x.id)).toEqual([1, 5]);
   });
 });

@@ -23,7 +23,7 @@ $db->query("INSERT INTO loan_products VALUES (1,'Salary Advance',NULL,NULL,NULL,
 $db->query('CREATE TEMPORARY TABLE employees (id INT PRIMARY KEY,Firstname VARCHAR(50),Lastname VARCHAR(50),Role INT)');
 $db->query("INSERT INTO employees VALUES (5,'Cap','Turer',2),(9,'Rev','Iewer',2)");
 // A submitted lead captured by user 5, reviewed by user 9.
-$lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','officer_id'=>5),array('Firstname'=>'Rev','Lastname'=>'Iew <i>','PhoneNumber'=>'0977000111','IDType'=>'NRC','IDNumber'=>'555555/55/5','EmailAddress'=>'r@x.zm'),5);
+$lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','officer_id'=>5),array('Firstname'=>'Rev','Lastname'=>'Iew <i>','PhoneNumber'=>'0977000111','IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'555555/55/5','EmailAddress'=>'r@x.zm'),5);
 $m->save_bank_details($lid,array(array('account_name'=>'Rev','account_number'=>'9','bank_name'=>'Zanaco','bank_branch'=>'Lusaka')),5);
 $aid=$test_ci->Crm_application_model->save_application($lid,array('loan_product_id'=>1,'amount'=>5000,'months'=>6,'interest'=>10,'currency'=>'ZMW','loan_date'=>'2026-12-01'),null,5);
 $test_ci->Crm_application_model->save_statements($aid,array(array('month'=>'Nov','year'=>'2026','credit'=>100,'debit'=>50)),5);
@@ -175,7 +175,7 @@ check_sales(!in_array(true,$GLOBALS['views'][1][1]['can'],true),'View grants no 
 $db->where('id',$lid)->update('crm_leads',array('status'=>'submitted'));
 // Existing-customer record shows whitelisted fields only.
 $exl2=clone $rd['lead']; $exl2->applicant_kind='existing'; $exl2->existing_individual_id=1; $exl2->customer=(object)array('id'=>1,'ClientId'=>501,'Firstname'=>'Test','Lastname'=>'Customer','PhoneNumber'=>'099','added_by'=>'SECRETOFFICER','kinFullname'=>'SECRETKIN','approval_status'=>'Approved');
-$ex2=$clean; $ex2['lead']=$exl2; $ex2['customer_id_doc']=(object)array('IDType'=>'NRC','IDNumber'=>'123456/78/9');
+$ex2=$clean; $ex2['lead']=$exl2; $ex2['customer_id_doc']=(object)array('IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'123456/78/9');
 $h6=$view2($ex2);
 check_sales(strpos($h6,'Customer')!==false&&strpos($h6,'123456/78/9')!==false&&strpos($h6,'SECRETOFFICER')===false&&strpos($h6,'SECRETKIN')===false,'Existing customer shows whitelisted fields only');
 restore_error_handler();

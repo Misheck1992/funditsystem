@@ -1,4 +1,4 @@
-import { BUSINESS_STEPS, DOC_GROUPS, enumOptions, INDIVIDUAL_STEPS, missingItems, optionsFor, type StepSpec } from "../forms";
+import { BUSINESS_STEPS, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, missingItems, optionsFor, type StepSpec } from "../forms";
 
 // application/config/crm.php, crm_required
 const REQUIRED = {
@@ -84,4 +84,19 @@ it("countries: names for individuals (Zambia first), codes for businesses, as th
   expect(optionsFor(biz, lookups)).toEqual([{ slug: "ZM", name: "Zambia" }, { slug: "MW", name: "Malawi" }]);
   const province = INDIVIDUAL_STEPS.flatMap((s) => s.fields).find((f) => f.name === "Province")!;
   expect(optionsFor(province, lookups)).toEqual([{ slug: "Lusaka", name: "Lusaka Province" }]);
+});
+
+describe("ID expiry date, as the admin's customer form", () => {
+  it("is hidden with no ID type or a national ID card, and shown for any other ID type", () => {
+    expect(expiryApplies({})).toBe(false);
+    expect(expiryApplies({ IDType: "NATIONAL_IDENTITY_CARD" })).toBe(false);
+    expect(expiryApplies({ IDType: "PASSPORT" })).toBe(true);
+  });
+  it("is missing for a passport until given, as the server counts it", () => {
+    const req = { individual: { Firstname: "First name" } };
+    const base = { branch_id: 1 };
+    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "PASSPORT" } }, [], 0, req)).toEqual({ ExpiryDate: "Expiry date" });
+    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "PASSPORT", ExpiryDate: "2030-01-01" } }, [], 0, req)).toEqual({});
+    expect(missingItems("individual", { ...base, details: { Firstname: "A", IDType: "NATIONAL_IDENTITY_CARD" } }, [], 0, req)).toEqual({});
+  });
 });

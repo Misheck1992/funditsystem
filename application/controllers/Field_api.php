@@ -129,8 +129,9 @@ class Field_api extends CI_Controller
     {
         $this->run('post', true, function () use ($lead_id) {
             $b = $this->body();
-            $this->visible($lead_id);
+            $lead = $this->visible($lead_id);
             $data = $this->assoc($b['data'] ?? array());
+            if (array_key_exists('off_taker', $data)) $this->check_off_taker($lead, $data['off_taker']);
             $app_id = !empty($b['application_id']) ? (int) $b['application_id'] : null;
             if ($app_id) {
                 $base = $this->base($b);
@@ -244,6 +245,19 @@ class Field_api extends CI_Controller
             });
             return array('lead' => $this->lead_json($id));
         });
+    }
+
+    // As the admin's loan form: an off-taker belongs on a business loan only. In the field app it must
+    // also be an approved off-taker the officer registered, never one picked from the whole company's list.
+    private function check_off_taker($lead, $off_taker)
+    {
+        $value = trim((string) $off_taker);
+        if ($value === '') return;
+        if ($lead->customer_type !== 'business') throw new Crm_rule_exception('An off-taker applies to business loans only.');
+        $own = ctype_digit($value) && $this->db->where(array(
+            'id' => (int) $value, 'category' => 'off_taker', 'approval_status' => 'Approved', 'added_by' => $this->officer_id(),
+        ))->count_all_results('corporate_customers') === 1;
+        if (!$own) throw new Crm_rule_exception('Choose an approved off-taker that you registered.');
     }
 
     private function visible($lead_id)

@@ -246,6 +246,12 @@ export function optionsFor(field: FieldSpec, lookups: Lookups): { slug: string; 
   }
 }
 
+/** As the admin's customer form: the ID's expiry date is asked for any ID type but a national ID card. */
+export function expiryApplies(details: Record<string, any>): boolean {
+  const t = String(details.IDType ?? "").trim();
+  return t !== "" && t !== "NATIONAL_IDENTITY_CARD";
+}
+
 /**
  * What the lead still needs before it can be submitted, by the server's rules
  * (Crm_lead_model::refresh_completeness). A guide only: the server decides.
@@ -266,6 +272,7 @@ export function missingItems(
     else ok = String(data.details[key] ?? "").trim() !== "";
     if (!ok) missing[key] = label;
   }
+  if (type === "individual" && expiryApplies(data.details) && String(data.details.ExpiryDate ?? "").trim() === "") missing.ExpiryDate = "Expiry date";
   return missing;
 }
 

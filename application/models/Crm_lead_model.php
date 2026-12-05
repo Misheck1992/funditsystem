@@ -377,6 +377,12 @@ class Crm_lead_model extends CI_Model
                 $total++;
                 if (!$this->satisfied($key, $lead, $details)) $missing[$key] = $label;
             }
+            // As the admin's customer form: the ID's expiry date is required for any ID type but a national ID card.
+            $id_type = isset($details->IDType) ? trim((string) $details->IDType) : '';
+            if ($lead->customer_type === 'individual' && $id_type !== '' && $id_type !== 'NATIONAL_IDENTITY_CARD') {
+                $total++;
+                if (!$this->satisfied('ExpiryDate', $lead, $details)) $missing['ExpiryDate'] = 'Expiry date';
+            }
         }
         $open = array_filter($lead->applications, function ($a) { return in_array($a->status, array('draft', 'sent_back'), true); });
         if ($lead->applicant_kind === 'existing' || $open) {

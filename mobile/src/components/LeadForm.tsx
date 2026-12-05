@@ -9,7 +9,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/events";
-import { DOC_GROUPS, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
+import { DOC_GROUPS, expiryApplies, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
 import { documentsOf, getLookups, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
 import { colors, radius, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
@@ -131,12 +131,14 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
               hint={missingHere ? `${missingHere} required ${missingHere === 1 ? "field is" : "fields are"} still empty.` : "All required fields are filled in."}
             >
               <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.lg }}>
-                {step.fields.map((f) => (
+                {step.fields
+                  .filter((f) => f.name !== "ExpiryDate" || expiryApplies(details))
+                  .map((f) => (
                   <View key={f.name} style={{ flexGrow: 1, flexBasis: f.kind === "textarea" ? "100%" : 280 }}>
                     <FormField
                       spec={f}
                       lookups={lookups}
-                      required={f.name in required}
+                      required={f.name in required || f.name === "ExpiryDate"}
                       value={f.name === "branch_id" ? branch : (details[f.name] ?? "")}
                       onChange={(v) => (f.name === "branch_id" ? setBranch(v) : setDetails((d) => ({ ...d, [f.name]: v })))}
                     />

@@ -46,7 +46,9 @@ $names=array_column($p['customers'],'name');
 sort($names);
 check_sales($names===array('Gone Away','Mine Customer','Mine Ltd'),'Only my customers come down');
 $c=array_values(array_filter($p['customers'],function($c){return $c['name']==='Mine Customer';}))[0];
-check_sales($c==array('id'=>1,'type'=>'individual','name'=>'Mine Customer','id_number'=>'111111/11/1','phone'=>'0977','branch'=>'1','approval_status'=>'APPROVED'),'Customer shape');
+check_sales($c==array('id'=>1,'type'=>'individual','name'=>'Mine Customer','id_number'=>'111111/11/1','phone'=>'0977','branch'=>'1','approval_status'=>'APPROVED','category'=>null),'Customer shape');
+$c=array_values(array_filter($p['customers'],function($c){return $c['name']==='Mine Ltd';}))[0];
+check_sales($c['type']==='business'&&$c['category']==='off_taker','A business customer says whether it is a client or an off-taker');
 foreach (array('submitted_total','submitted_month','approved_month','rejected','sent_back') as $k) check_sales(array_key_exists($k,$p['dashboard']),"Dashboard carries $k");
 check_sales(is_string($p['server_time'])&&strtotime($p['server_time'])>0,'Server time given');
 

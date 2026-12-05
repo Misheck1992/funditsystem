@@ -15,7 +15,7 @@ $aid=$a->save_application($lid,array('loan_product_id'=>1,'amount'=>10000,'month
 $e=throws_rule(function() use($w,$lid){$w->submit($lid,5);},'Incomplete submit','Complete the missing items');
 check_sales(!empty($e->details['missing'])&&status_of('crm_leads',$lid)==='draft','Missing details given, still draft');
 
-$m->save_details($lid,array('Title'=>'Ms','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'F','DateOfBirth'=>'1990-01-01','PhoneNumber'=>'099','Province'=>'P','City'=>'C','Profession'=>'X','SourceOfIncome'=>'Y','GrossMonthlyIncome'=>1,'IDType'=>'NRC','IDNumber'=>'1'),5);
+$m->save_details($lid,array('Title'=>'Ms','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'F','DateOfBirth'=>'1990-01-01','PhoneNumber'=>'099','Province'=>'P','City'=>'C','Profession'=>'X','SourceOfIncome'=>'Y','GrossMonthlyIncome'=>1,'IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'1'),5);
 foreach(array('id_front','photograph') as $t) $db->insert('crm_lead_documents',array('lead_id'=>$lid,'doc_type'=>$t,'file_path'=>'crm/x/'.$t.'.jpg'));
 // no non-deleted application => blocked even at 100%
 $db->where('id',$aid)->update('crm_loan_applications',array('status'=>'deleted'));

@@ -210,6 +210,20 @@ list($s,$p)=api('lead_shareholders',array($b['id']),$t7,array('base_updated_at'=
 check_sales($s===200&&is_int($p['lead']['shareholders'][0]['id']),'Shareholders come back with ids');
 list($s,$p)=upload($b['id'],$t7,array('doc_type'=>'id_file','client_ref'=>'s1','shareholder_id'=>$p['lead']['shareholders'][0]['id']));
 check_sales($s===200&&$p['lead']['documents'][0]['shareholder_id']===$p['lead']['shareholders'][0]['id'],'A shareholder document can name its shareholder');
+
+// Off-taker: business loans only, and only an approved off-taker the officer registered
+// (the admin's corporate loan form offers approved off-takers; the field app narrows that to the officer's own).
+$db->query("INSERT INTO corporate_customers (id,EntityName,Country,Branch,category,approval_status,added_by) VALUES (9001,'My Offtaker','ZM','1','off_taker','Approved',7),(9002,'Their Offtaker','ZM','1','off_taker','Approved',8),(9003,'Pending Offtaker','ZM','1','off_taker','Not Approved',7),(9004,'My Client','ZM','1','client','Approved',7)");
+list($s,$p)=api('lead_create',array(),$t7,array('client_ref'=>'oi','customer_type'=>'individual','details'=>array('Firstname'=>'Ind')));
+list($s,$p)=api('application_save',array($p['lead']['id']),$t7,array('client_ref'=>'o1','data'=>array('off_taker'=>9001)));
+check_sales($s===422,'An individual loan takes no off-taker');
+foreach (array('9002'=>"another officer's",'9003'=>'a not yet approved','9004'=>'a client (not an off-taker) as','Acme'=>'a typed') as $ot=>$what) {
+    list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o-'.$ot,'data'=>array('off_taker'=>$ot)));
+    check_sales($s===422,"A business loan refuses $what off-taker");
+}
+list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o2','data'=>array('off_taker'=>9001)));
+$o2=array_values(array_filter($p['lead']['applications'],function($a){return $a['client_ref']==='o2';}));
+check_sales($s===200&&count($o2)===1&&(string)$o2[0]['off_taker']==='9001',"A business loan takes the officer's own approved off-taker");
 echo "field api write regression: all checks passed\n";
 } finally {
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($GLOBALS['root'],FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
