@@ -60,7 +60,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "jest"
+    "test": "jest",
+    "smoke": "jest -c scripts/smoke.jest.config.js"
   },
   "private": true,
   "jest": {
