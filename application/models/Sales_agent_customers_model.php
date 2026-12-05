@@ -110,6 +110,18 @@ class Sales_agent_customers_model extends CI_Model
             THEN GREATEST(ps.interest-GREATEST(ps.paid_amount-ps.principal_paid,0),0) ELSE 0 END),0) AS amount
             FROM payement_schedules ps JOIN loan l ON l.loan_id=ps.loan_id
             WHERE UPPER(l.loan_status)='ACTIVE' AND ps.amount>ps.paid_amount AND $scope GROUP BY l.currency")->result();
-        return array('statuses' => $statuses, 'portfolio' => $portfolio, 'outstanding' => $outstanding);
+        return array('statuses' => $statuses, 'portfolio' => $portfolio, 'outstanding' => $outstanding,
+            'disbursed_count' => $this->count_disbursed_loans());
+    }
+
+    public function count_disbursed_loans()
+    {
+        $scope = $this->loan_scope();
+        // Include completed facilities as well as active loans. Historical imports
+        // may have an operational status without the disbursed flag being set.
+        $row = $this->db->query("SELECT COUNT(*) AS total FROM loan l WHERE $scope
+            AND (LOWER(TRIM(COALESCE(l.disbursed,'')))='yes'
+                OR UPPER(l.loan_status) IN ('ACTIVE','CLOSED','WRITTEN_OFF','DEFAULTED','DISBURSED'))")->row();
+        return (int) $row->total;
     }
 }

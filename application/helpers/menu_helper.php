@@ -14,10 +14,22 @@ if(!function_exists('display_menu_admin')) {
 		$ci =& get_instance();
 		$ci->load->database();
 		$ci->load->library('session');
+        $access = $ci->session->userdata('access');
+        $allowed_ids = array();
+        if (is_array($access) || $access instanceof Traversable) {
+            foreach ($access as $grant) {
+                $id = is_object($grant) ? ($grant->controllerid ?? null)
+                    : (is_array($grant) ? ($grant['controllerid'] ?? null) : null);
+                $id = filter_var($id, FILTER_VALIDATE_INT, array('options'=>array('min_range'=>1)));
+                if ($id !== false) $allowed_ids[$id] = true;
+            }
+        }
+        // No menu permissions means no role menu, never an invalid SQL IN ().
+        if (!$allowed_ids) return '';
+        $mm = array_keys($allowed_ids);
 		$ci->load->model('menu_model');
 
 		// $mm=$ci->session->userdata('mid');
-		$mm= 1;
 //		if($mm==1){
 		$result = $ci->db->query("SELECT a.id,a.roll, a.label,a.icon_color, a.type, a.link,a.icon, Deriv1.Count FROM `menu` a  LEFT OUTER JOIN (SELECT parent, COUNT(*) AS Count FROM `menu` GROUP BY parent) Deriv1 ON a.id = Deriv1.parent WHERE a.menu_type_id = 1 AND   a.parent=" . $parent." AND active = 1   order by `sort` ASC")->result();
 
@@ -26,11 +38,6 @@ if(!function_exists('display_menu_admin')) {
 //
 //		}
 
-        $mm = array();
-
-        foreach ($ci->session->userdata('access') as $rr){
-            array_push($mm, $rr->controllerid);
-        }
 		$ret = '';
 
 		if ($result) {
@@ -72,15 +79,7 @@ if($make_count->tt==0){
 
 				$CI->load->library('session');
 				foreach ($result2 as $row2) {
-					$flag = false;
-					foreach ($CI->session->userdata('access') as $r) {
-						if ($r->controllerid == $row2->id) {
-							$flag = true;
-							break;
-						}
-
-
-					}
+					$flag = isset($allowed_ids[(int)$row2->id]);
 					if ($flag) {
 						// Check for specific menu items and add badge counts
 						$badge_html = '';

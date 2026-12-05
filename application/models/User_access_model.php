@@ -65,6 +65,16 @@ class User_access_model extends CI_Model
         return $this->db->get($this->table)->result();
     }
 
+    public function login_with_password($username, $password)
+    {
+        if (!is_string($username) || !is_string($password)) return false;
+        $account=$this->db->select('*')->from('user_access')->join('employees','employees.id=user_access.Employee')
+            ->join('roles','roles.id=employees.Role')->where('AccessCode',$username)->where('user_access.Status','AUTHORIZED')->get()->row_array();
+        if (!$account) return false;
+        $stored=(string)$account['Password'];
+        return ((strlen($stored)===40 && hash_equals($stored,sha1($password))) || password_verify($password,$stored)) ? $account : false;
+    }
+
     // get data by id
     function get_by_id($id)
     {
