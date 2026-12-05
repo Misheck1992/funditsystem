@@ -151,12 +151,13 @@ $settings = get_by_id('settings','settings_id','1');
 								if($this->session->flashdata('error')){
 									?>
 									<div class="alert alert-danger text-black-50" role="alert">
-										Sorry !, Either email or password is not correct;
+                                        <?= htmlspecialchars((string)$this->session->flashdata('error'), ENT_QUOTES, 'UTF-8') ?>
 									</div>
 									<?php
 								}
 								?>
 								<form method="post" action="<?php echo base_url('Auth/authenticate')?>">
+                                    <?php if ($this->config->item('csrf_protection')): ?><input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>"><?php endif; ?>
 									<div class="form-group">
 										<label class="font-weight-semibold" for="userName">Username:<?php echo form_error('username') ?></label>
 										<div class="input-affix">

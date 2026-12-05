@@ -5108,6 +5108,17 @@ $row = $this->Loan_model->get_by_id_group($id);
         redirect($_SERVER['HTTP_REFERER']);
     }
 
+    private function can_reject_pending_loan($loan)
+    {
+        if (!$loan || strcasecmp(trim((string) ($loan->disbursed ?? 'No')), 'Yes') === 0 || (float) ($loan->disbursed_amount ?? 0) > 0) return false;
+        $status = strtoupper(trim((string) $loan->loan_status));
+        if ($status === 'INITIATED') {
+            return has_access('Loan/recommend') || has_access('loan/unified_approval');
+        }
+        return in_array($status, array('RECOMMENDED', 'APPROVED_FIRST', 'APPROVED_SECOND', 'APPROVED', 'CLIENT_SIGNED'), TRUE)
+            && (has_access('loan/unified_approval') || has_access('loan/approved'));
+    }
+
     function approval_action_with_comment(){
         $action = $this->input->post('action');
         $id = $this->input->post('loan_id');
@@ -5117,7 +5128,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         // Recommend requires the recommend permission; all other decisions
         // (reject / first / second / final approve) require approval rights.
         $required_perm = ($action == 'RECOMMENDED') ? 'Loan/recommend' : 'loan/unified_approval';
-        $can_reject_at_disbursement = $action === 'REJECT' && has_access('loan/approved');
+        $can_reject_at_disbursement = $action === 'REJECT' && (has_access('loan/approved') || has_access('Loan/recommend'));
         if(!has_access($required_perm) && !$can_reject_at_disbursement){
             $this->toaster->error('You do not have permission to perform this action.');
             redirect($_SERVER['HTTP_REFERER']);
@@ -5126,9 +5137,8 @@ $row = $this->Loan_model->get_by_id_group($id);
 
         if ($action === 'REJECT') {
             $pending_loan = $this->db->where('loan.loan_status !=', 'DELETED')->get_where('loan', array('loan_id' => $id))->row();
-            $rejectable_statuses = array('RECOMMENDED', 'APPROVED_FIRST', 'APPROVED_SECOND', 'APPROVED', 'CLIENT_SIGNED');
-            if (!$pending_loan || !in_array(strtoupper((string) $pending_loan->loan_status), $rejectable_statuses, TRUE) || trim((string) $comment) === '') {
-                $this->toaster->error('A valid loan awaiting disbursement or approval and a rejection reason are required.');
+            if (!$this->can_reject_pending_loan($pending_loan) || trim((string) $comment) === '') {
+                $this->toaster->error('A pending loan you have permission to reject and a rejection reason are required.');
                 redirect(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : site_url('loan/approved'));
                 return;
             }
@@ -5763,7 +5773,7 @@ $row = $this->Loan_model->get_by_id_group($id);
     }
     function single_reject()
     {
-        if (!has_access('loan/unified_approval') && !has_access('loan/approved')) {
+        if (!has_access('loan/unified_approval') && !has_access('loan/approved') && !has_access('Loan/recommend')) {
             $this->toaster->error('You do not have permission to reject this loan.');
             redirect(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : site_url('loan/track'));
             return;
@@ -5771,8 +5781,7 @@ $row = $this->Loan_model->get_by_id_group($id);
         $loan_id = (int) $this->input->post('loan_id');
         $reasons = trim((string) $this->input->post('rejectedReasons', TRUE));
         $loan = $this->Loan_model->get_by_id($loan_id);
-        $rejectable_statuses = array('RECOMMENDED', 'APPROVED_FIRST', 'APPROVED_SECOND', 'APPROVED', 'CLIENT_SIGNED');
-        if (!$loan || !in_array(strtoupper($loan->loan_status), $rejectable_statuses, TRUE) || $reasons === '') {
+        if (!$this->can_reject_pending_loan($loan) || $reasons === '') {
             $this->toaster->error('A valid pending loan and rejection reason are required.');
             redirect(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : site_url('loan/track'));
             return;

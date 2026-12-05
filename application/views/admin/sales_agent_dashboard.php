@@ -22,8 +22,8 @@ foreach ($portfolio as $p) {
     <div id="sales-dashboard">
     <p class="sales-freshness">Updated <?= date('H:i') ?></p>
     <div class="row sales-metrics">
-        <?php foreach (array('total'=>'Customers','pending'=>'Awaiting approval','approved'=>'Approved','rejected'=>'Rejected') as $key=>$label): ?>
-        <div class="col-6 col-lg-3"><div class="card card-body"><span><?= $label ?></span><h3><?= number_format($customer_stats[$key]) ?></h3><?php if ($key==='total'): ?><small><?= (int)$customer_stats['individuals'] ?> individual · <?= (int)$customer_stats['corporates'] ?> corporate</small><?php endif; ?></div></div><?php endforeach; ?>
+        <?php foreach (array('total'=>'Customers','pending'=>'Awaiting approval','approved'=>'Approved','rejected'=>'Rejected','disbursed'=>'Disbursed loans') as $key=>$label): ?>
+        <div class="col-6 col-lg"><div class="card card-body"><span><?= $label ?></span><h3><?= number_format($key==='disbursed' ? ($disbursed_count ?? 0) : $customer_stats[$key]) ?></h3><?php if ($key==='total'): ?><small><?= (int)$customer_stats['individuals'] ?> individual · <?= (int)$customer_stats['corporates'] ?> corporate</small><?php endif; ?></div></div><?php endforeach; ?>
     </div>
     <?php if ($portfolio): ?>
     <h4>Loans</h4><div class="row sales-metrics">
