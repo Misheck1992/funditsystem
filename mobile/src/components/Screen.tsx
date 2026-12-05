@@ -147,7 +147,21 @@ export function Overline({ children, color = colors.primary }: { children: strin
 /** A white card with a hairline border, the mockups' basic container. */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ backgroundColor: colors.paper, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: space.lg }, style]}>
+    <View
+      style={[
+        {
+          backgroundColor: colors.paper,
+          borderRadius: 24,
+          padding: space.xl,
+          shadowColor: colors.primaryDeep,
+          shadowOpacity: 0.08,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
+        },
+        style,
+      ]}
+    >
       {children}
     </View>
   );

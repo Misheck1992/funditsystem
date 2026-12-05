@@ -11,13 +11,28 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
 import { documentsOf, getLookups, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
-import { colors, space } from "@/theme";
+import { colors, radius, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
 import { FormField } from "./fields";
 import { LocationPrompt } from "./LocationPrompt";
-import { BottomBar, Card, Page, ScreenHeader } from "./Screen";
+import { BottomBar, Card, Page } from "./Screen";
 import { toast } from "./Toast";
-import { Banner, Button, Icon, Section, Text } from "./ui";
+import { Banner, Button, Icon, type IconName, Section, Text } from "./ui";
+import { WaveHeader } from "./Waves";
+
+/** The glyph on each step's card. */
+const STEP_ICON: Record<string, IconName> = {
+  personal: "account",
+  contacts: "map-marker-radius",
+  employment: "briefcase-outline",
+  kin: "account-heart-outline",
+  bank: "bank-outline",
+  kyc: "card-account-details-outline",
+  entity: "domain",
+  address: "map-marker-radius",
+  shareholders: "account-group",
+  documents: "file-document-multiple-outline",
+};
 
 type Row = Record<string, string>;
 
@@ -92,12 +107,15 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
   const rowsState = step.rows?.kind === "bank" ? ([bank, setBank] as const) : ([holders, setHolders] as const);
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScreenHeader
-        title={lead.data.reference ?? "New lead"}
-        subtitle={`Step ${index + 1} of ${steps.length}: ${step.title}`}
-        onBack={() => go("done")}
-      />
+    <View style={{ flex: 1, backgroundColor: colors.skyWash }}>
+      <View style={{ backgroundColor: colors.primary, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, overflow: "hidden" }}>
+        <WaveHeader
+          title={lead.data.reference ?? "New registration"}
+          subtitle={`Step ${index + 1} of ${steps.length}: ${step.title}`}
+          back
+          onBack={() => go("done")}
+        />
+      </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         <Page style={{ gap: space.md, padding: space.lg }}>
           {!editable ? (
@@ -107,23 +125,31 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
           {index === 0 ? <VisitLocation lead={lead} ask={askLocation && editable} /> : null}
 
           {step.fields.length ? (
-            <Section title={step.title} hint={missingHere ? `${missingHere} required ${missingHere === 1 ? "field is" : "fields are"} still empty.` : undefined}>
-              {step.fields.map((f) => (
-                <FormField
-                  key={f.name}
-                  spec={f}
-                  lookups={lookups}
-                  required={f.name in required}
-                  value={f.name === "branch_id" ? branch : (details[f.name] ?? "")}
-                  onChange={(v) => (f.name === "branch_id" ? setBranch(v) : setDetails((d) => ({ ...d, [f.name]: v })))}
-                />
-              ))}
+            <Section
+              title={step.title}
+              icon={STEP_ICON[step.key]}
+              hint={missingHere ? `${missingHere} required ${missingHere === 1 ? "field is" : "fields are"} still empty.` : "All required fields are filled in."}
+            >
+              <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.lg }}>
+                {step.fields.map((f) => (
+                  <View key={f.name} style={{ flexGrow: 1, flexBasis: f.kind === "textarea" ? "100%" : 280 }}>
+                    <FormField
+                      spec={f}
+                      lookups={lookups}
+                      required={f.name in required}
+                      value={f.name === "branch_id" ? branch : (details[f.name] ?? "")}
+                      onChange={(v) => (f.name === "branch_id" ? setBranch(v) : setDetails((d) => ({ ...d, [f.name]: v })))}
+                    />
+                  </View>
+                ))}
+              </View>
             </Section>
           ) : null}
 
           {step.rows ? (
             <Section
               title={step.rows.kind === "bank" ? "Bank accounts" : "Shareholders"}
+              icon={STEP_ICON[step.key]}
               hint={step.rows.kind === "shareholders" ? "At least one shareholder, each with a gender. Clear every field of a row to remove it." : undefined}
             >
               {rowsState[0].map((row, i) => (
@@ -169,7 +195,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
           ) : null}
 
           {step.docs && step.docs !== "shareholders" ? (
-            <Section title="Documents" hint="Photos are compressed on the tablet and sent when there is signal.">
+            <Section title="Documents" icon="file-document-multiple-outline" hint="Photos are compressed on the tablet and sent when there is signal.">
               {DOC_GROUPS[step.docs].map((t) => (
                 <DocumentCapture key={t} leadRef={lead.client_ref} docType={t} docs={docs} maxKb={maxKb} required={`doc:${t}` in required} disabled={!editable} />
               ))}
@@ -248,8 +274,8 @@ function VisitLocation({ lead, ask }: { lead: LocalLead; ask: boolean }) {
   return (
     <Card style={{ gap: space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Icon name={latitude !== null ? "map-marker-check" : "map-marker-question-outline"} size={24} color={latitude !== null ? colors.success : colors.amberStrong} />
-        <Text variant="bodyBold" style={{ flex: 1 }}>
+        <Icon name={latitude !== null ? "map-marker" : "map-marker-question-outline"} size={30} color={latitude !== null ? colors.primary : colors.amberStrong} />
+        <Text variant="title" style={{ flex: 1 }}>
           {latitude !== null ? `Visit location ${latitude.toFixed(5)}, ${longitude?.toFixed(5)}` : "Visit location not captured"}
         </Text>
       </View>

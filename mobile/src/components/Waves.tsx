@@ -40,7 +40,19 @@ export function Waves() {
  * A screen on the waves: the connection strip, then a title on the blue band
  * with an optional back arrow and a button on the right.
  */
-export function WaveHeader({ title, subtitle, back, right }: { title: string; subtitle?: string | null; back?: boolean; right?: ReactNode }) {
+export function WaveHeader({
+  title,
+  subtitle,
+  back,
+  onBack,
+  right,
+}: {
+  title: string;
+  subtitle?: string | null;
+  back?: boolean;
+  onBack?: () => void;
+  right?: ReactNode;
+}) {
   return (
     <View>
       <ConnectionStrip />
@@ -49,7 +61,7 @@ export function WaveHeader({ title, subtitle, back, right }: { title: string; su
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Back"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+            onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
             style={{ width: TOUCH, height: TOUCH, alignItems: "center", justifyContent: "center" }}
           >
             <Icon name="arrow-left" size={28} color={colors.paper} />

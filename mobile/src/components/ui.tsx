@@ -140,18 +140,34 @@ export function StatusChip({ status, label }: { status: Shown; label: string }) 
 
 // ---- Forms ------------------------------------------------------------------
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+/** A white card of related fields: an optional icon tile, the title and a hint, then the fields. */
+export function Section({ title, hint, icon, children }: { title: string; hint?: string; icon?: IconName; children: ReactNode }) {
   return (
-    <View style={{ gap: space.md, paddingTop: space.xl }}>
-      <View style={{ gap: 2 }}>
-        <Text variant="title" color={colors.primary}>
-          {title}
-        </Text>
-        {hint ? (
-          <Text variant="caption" color={colors.slate}>
-            {hint}
-          </Text>
+    <View
+      style={{
+        gap: space.lg,
+        padding: space.xl,
+        backgroundColor: colors.paper,
+        borderRadius: radius.xl,
+        shadowColor: colors.primaryDeep,
+        shadowOpacity: 0.08,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 3,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.lg }}>
+        {icon ? (
+          <View style={{ width: 64, height: 64, borderRadius: radius.lg, backgroundColor: colors.actionWash, alignItems: "center", justifyContent: "center" }}>
+            <Icon name={icon} size={34} color={colors.primary} />
+          </View>
         ) : null}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="heading" color={colors.primaryDeep}>
+            {title}
+          </Text>
+          {hint ? <Text color={colors.slate}>{hint}</Text> : null}
+        </View>
       </View>
       {children}
     </View>
@@ -164,6 +180,25 @@ export function FieldLabel({ label, required }: { label: string; required?: bool
       {label}
       {required ? <Text variant="label" color={colors.red}> *</Text> : null}
     </Text>
+  );
+}
+
+/** The tinted tile with a glyph on the left of a field. */
+export function FieldIcon({ name }: { name: IconName }) {
+  return (
+    <View
+      style={{
+        width: TOUCH,
+        alignSelf: "stretch",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: colors.actionWash,
+        borderRightWidth: 1,
+        borderRightColor: colors.line,
+      }}
+    >
+      <Icon name={name} size={22} color={colors.primaryDeep} />
+    </View>
   );
 }
 
@@ -220,21 +255,7 @@ export function Field({
           borderColor: error ? colors.red : focused ? colors.primary : colors.line,
         }}
       >
-        {icon ? (
-          <View
-            style={{
-              width: TOUCH,
-              alignSelf: "stretch",
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: colors.actionWash,
-              borderRightWidth: 1,
-              borderRightColor: colors.line,
-            }}
-          >
-            <Icon name={icon} size={22} color={colors.primaryDeep} />
-          </View>
-        ) : null}
+        {icon ? <FieldIcon name={icon} /> : null}
         <TextInput
           accessibilityLabel={label}
           value={value}
@@ -284,6 +305,7 @@ export function Select({
   onChange,
   placeholder = "Choose",
   emptyHint,
+  icon,
 }: {
   label: string;
   required?: boolean;
@@ -292,6 +314,8 @@ export function Select({
   onChange: (slug: string | null) => void;
   placeholder?: string;
   emptyHint?: string;
+  /** A glyph in a tile on the left, as on text fields. */
+  icon?: IconName;
 }) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -304,8 +328,11 @@ export function Select({
         accessibilityLabel={`${label}: ${current?.name ?? placeholder}`}
         onPress={() => setOpen(true)}
         style={{
-          minHeight: TOUCH,
+          minHeight: TOUCH + 4,
           paddingHorizontal: space.md,
+          paddingLeft: icon ? 0 : space.md,
+          gap: space.sm,
+          overflow: "hidden",
           backgroundColor: colors.paper,
           borderRadius: radius.md,
           borderWidth: 1.5,
@@ -315,6 +342,7 @@ export function Select({
           justifyContent: "space-between",
         }}
       >
+        {icon ? <FieldIcon name={icon} /> : null}
         <Text color={current ? colors.ink : colors.placeholder} numberOfLines={1} style={{ flex: 1 }}>
           {current?.name ?? (value || placeholder)}
         </Text>
