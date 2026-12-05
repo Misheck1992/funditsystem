@@ -38,12 +38,14 @@ class Field_sync_model extends CI_Model
             );
         }
         $countries = array();
-        foreach ($this->db->select('code, name')->order_by('name')->get('geo_countries')->result() as $c) {
-            $countries[] = array('code' => (string) $c->code, 'name' => $c->name);
+        // name: an individual's Country; id: a business's Country (two letters); code: a shareholder's nationality.
+        foreach ($this->db->select('id, code, name')->order_by('name')->get('geo_countries')->result() as $c) {
+            $countries[] = array('id' => (string) $c->id, 'code' => (string) $c->code, 'name' => $c->name);
         }
+        // The admin loan form posts the id and shows the code.
         $currencies = array();
-        foreach ($this->db->select('currency_code')->order_by('currency_code')->get('currencies')->result() as $c) {
-            $currencies[] = $c->currency_code;
+        foreach ($this->db->select('currency_id, currency_code')->order_by('currency_code')->get('currencies')->result() as $c) {
+            $currencies[] = array('id' => (string) $c->currency_id, 'code' => $c->currency_code);
         }
         return array(
             'branches' => $branches,
@@ -52,6 +54,10 @@ class Field_sync_model extends CI_Model
             'loan_products' => $products,
             'currencies' => $currencies,
             'enums' => $this->config->item('crm_enums'),
+            'enum_labels' => $this->config->item('crm_enum_labels'),
+            'phone_codes' => $this->config->item('crm_phone_codes'),
+            'phone_fields' => $this->config->item('crm_phone_fields'),
+            'shareholder_required' => $this->config->item('crm_shareholder_required'),
             'required' => $this->config->item('crm_required'),
             'doc_types' => Crm_document_model::DOC_TYPES,
             'upload_max_kb' => (int) $this->config->item('crm_upload_max_kb'),

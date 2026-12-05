@@ -32,8 +32,10 @@ foreach (array('branches','provinces','countries','loan_products','currencies','
 check_sales($p['lookups']['upload_max_kb']===5120,'Upload limit is 5120 KB');
 check_sales($p['lookups']['branches'][0]==array('id'=>1,'code'=>'B01','name'=>'Main'),'Branches shape');
 check_sales($p['lookups']['loan_products'][0]['id']===1&&$p['lookups']['loan_products'][0]['maximum_principal']===null,'Loan products with limits');
-check_sales($p['lookups']['countries'][0]==array('code'=>'ZM','name'=>'Zambia'),'Countries shape');
-check_sales($p['lookups']['currencies']===array('USD','ZMW'),'Currencies are codes');
+check_sales($p['lookups']['countries'][0]==array('id'=>'ZM','code'=>'894','name'=>'Zambia'),'Countries carry the name (individual Country), two-letter id (business Country) and numeric code (shareholder nationality)');
+check_sales($p['lookups']['currencies']===array(array('id'=>'2','code'=>'USD'),array('id'=>'1','code'=>'ZMW')),'Currencies carry the id the admin loan form posts, and the code shown');
+check_sales($p['lookups']['phone_codes'][0]==='+260'&&$p['lookups']['phone_fields']['individual']['PhoneNumber']==='[789][0-9]{3,}'&&$p['lookups']['enum_labels']['DRIVING_LISENCE']==='Driving Licence'&&$p['lookups']['shareholder_required']['nationality']==='Nationality','Phone codes and patterns, labels and shareholder rules come from the CRM');
+check_sales($p['lookups']['enums']['IDType']===array('NATIONAL_IDENTITY_CARD','PASSPORT','DRIVING_LISENCE')&&in_array('Government Entity',$p['lookups']['enums']['entity_type'],true)&&$p['lookups']['enums']['month'][0]==='January','Option lists are the admin form lists');
 check_sales(in_array('signature',$p['lookups']['doc_types'],true)&&$p['lookups']['enums']['Gender']===array('MALE','FEMALE','OTHER'),'Doc types and enums from the CRM');
 check_sales(isset($p['lookups']['provinces']['Lusaka']),'Provinces keyed as the admin form posts them');
 $ids=array_column($p['leads'],'id');

@@ -86,14 +86,14 @@ try {
     $url=$send(function() use($leads){$leads->create('individual');},array());
     check_sales(preg_match('#^Crm_leads/edit/(\d+)/personal$#',$url,$mm)===1,'Individual lead created');
     $il=(int)$mm[1];
-    $send(function() use($leads,$il){$leads->edit($il,'personal');},array('Title'=>'Ms','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01','branch_id'=>'1')); $saved('Personal');
-    $send(function() use($leads,$il){$leads->edit($il,'contacts');},array('PhoneNumber'=>'0966 555 444','EmailAddress'=>'ann@example.com','Province'=>'Lusaka','City'=>'Lusaka')); $saved('Contacts');
+    $send(function() use($leads,$il){$leads->edit($il,'personal');},array('Title'=>'Mrs','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01','branch_id'=>'1')); $saved('Personal');
+    $send(function() use($leads,$il){$leads->edit($il,'contacts');},array('PhoneNumber'=>'+260 966 555 444','EmailAddress'=>'ann@example.com','Country'=>'Zambia','Province'=>'Lusaka','City'=>'Lusaka')); $saved('Contacts');
     $send(function() use($leads,$il){$leads->edit($il,'employment');},array('Profession'=>'Teacher','SourceOfIncome'=>'Salary','GrossMonthlyIncome'=>'5000')); $saved('Employment');
-    $send(function() use($leads,$il){$leads->edit($il,'kyc');},array('IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'123456/78/1')); $saved('KYC');
+    $send(function() use($leads,$il){$leads->edit($il,'kyc');},array('IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'123456/78/1','IssueDate'=>'2015-01-01')); $saved('KYC');
     $send(function() use($leads,$il){$leads->edit($il,'bank');},array('account_name'=>array('Ann Banda'),'account_number'=>array('0011'),'bank_name'=>array('Zanaco'),'bank_branch'=>array('Lusaka'))); $saved('Bank');
     $upload($il,'id_front','kyc',$jpeg);
     $upload($il,'photograph','kyc',$jpeg);
-    $url=$send(function() use($leads,$il){$leads->edit($il,'application');},array('application_id'=>'','loan_product_id'=>'1','amount'=>'10000','months'=>'12','interest'=>'10','currency'=>'ZMW','loan_date'=>'2026-12-01','month'=>array('Nov'),'year'=>array('2026'),'credit'=>array('900'),'debit'=>array('400')));
+    $url=$send(function() use($leads,$il){$leads->edit($il,'application');},array('application_id'=>'','loan_product_id'=>'1','amount'=>'10000','months'=>'12','interest'=>'10','currency'=>'ZMW','loan_date'=>'2026-12-01','month'=>array('November'),'year'=>array('2026'),'credit'=>array('900'),'debit'=>array('400')));
     $saved('Application');
     check_sales(preg_match('#\?app=(\d+)$#',$url,$am)===1,'Application step returns to the saved application');
     $ia=(int)$am[1];
@@ -113,7 +113,7 @@ try {
     $ic=$db->where('crm_lead_id',$il)->get('individual_customers')->row();
     check_sales($ic&&$ic->Firstname==='Ann'&&$ic->City==='Kafue'&&$ic->Branch==='LSK01'&&$ic->approval_status==='Approved','Live individual customer carries the corrected data');
     $poi=$db->where('ClientId',$ic->ClientId)->get('proofofidentity')->row();
-    check_sales($poi&&strpos($poi->id_front,'crm/')===0&&strpos($poi->photograph,'crm/')===0&&$poi->IDNumber==='123456/78/1'&&is_file($GLOBALS['root'].'uploads/'.$poi->id_front),'Uploaded ID front and photograph reach proofofidentity');
+    check_sales($poi&&strpos($poi->id_front,'/')===false&&strpos($poi->photograph,'/')===false&&is_file($GLOBALS['root'].'uploads/'.$poi->photograph)&&$poi->IDNumber==='123456/78/1'&&is_file($GLOBALS['root'].'uploads/'.$poi->id_front),'Uploaded ID front and photograph reach proofofidentity');
     $iloan=$db->where('loan_customer',$ic->id)->where('customer_type','individual')->get('loan')->row();
     check_sales($iloan&&$iloan->loan_status==='INITIATED'&&(int)$db->where('id',$ia)->get('crm_loan_applications')->row()->converted_loan_id===(int)$iloan->loan_id,'Loan created at INITIATED and linked to the application');
     check_sales($db->where('loan_id',$iloan->loan_id)->count_all_results('bank_statements')===1&&$db->where('customer_id',$ic->id)->count_all_results('bank_details')===1,'Statements and bank details copied');
@@ -125,8 +125,8 @@ try {
     check_sales(preg_match('#^Crm_leads/edit/(\d+)/entity$#',$url,$mm)===1,'Business lead created');
     $bl=(int)$mm[1];
     $send(function() use($leads,$bl){$leads->edit($bl,'entity');},array('EntityName'=>'Acme Ltd','entity_type'=>'Limited Company','category'=>'client','DateOfIncorporation'=>'2015-03-01','RegistrationNumber'=>'RC-9001','TaxIdentificationNumber'=>'TPIN-9001','Country'=>'ZM','branch_id'=>'1')); $saved('Entity');
-    $send(function() use($leads,$bl){$leads->edit($bl,'address');},array('contact_email'=>'acme@example.com','phone_number'=>'0211 123456','city_town'=>'Lusaka')); $saved('Address');
-    $holders=array('id'=>array('',''),'title'=>array('Mr','Ms'),'first_name'=>array('Sam','Sue'),'last_name'=>array('Phiri','Zulu'),'gender'=>array('male','female'),'nationality'=>array('Zambian','Zambian'),'phone_number'=>array('',''),'email_address'=>array('',''),'full_address'=>array('',''),'idtype'=>array('NRC','NRC'),'idnumber'=>array('111','222'),'percentage_value'=>array('60','40'));
+    $send(function() use($leads,$bl){$leads->edit($bl,'address');},array('contact_email'=>'acme@example.com','phone_number'=>'+260 977 123456','city_town'=>'Lusaka')); $saved('Address');
+    $holders=array('id'=>array('',''),'title'=>array('Mr','Mrs'),'first_name'=>array('Sam','Sue'),'last_name'=>array('Phiri','Zulu'),'gender'=>array('male','female'),'nationality'=>array('894','894'),'phone_number'=>array('0977000001','0977000002'),'email_address'=>array('sam@acme.com','sue@acme.com'),'full_address'=>array('',''),'idtype'=>array('NATIONAL_IDENTITY_CARD','PASSPORT'),'idnumber'=>array('111','222'),'percentage_value'=>array('60','40'));
     $send(function() use($leads,$bl){$leads->edit($bl,'shareholders');},$holders); $saved('Shareholders');
     $sh=$m->get($bl)->shareholders;
     check_sales(count($sh)===2,'Two shareholders staged');
@@ -147,10 +147,10 @@ try {
     $url=$send(function() use($apps,$bl){$apps->approve($bl);},array());
     check_sales($url==='Crm_applications'&&$lead_row($bl)->status==='approved','Business approved ('.($GLOBALS['flash']['error']??'').')');
     $co=$db->where('crm_lead_id',$bl)->get('corporate_customers')->row();
-    check_sales($co&&$co->EntityName==='Acme Ltd'&&strpos((string)$co->company_certificate,'crm/')===0,'Corporate customer with company certificate');
+    check_sales($co&&$co->EntityName==='Acme Ltd'&&strpos((string)$co->company_certificate,'/')===false&&is_file($GLOBALS['root'].'uploads/Acme Ltd/'.$co->company_certificate),'Corporate customer with company certificate, filed in uploads/<entity name>/ as the admin does');
     $live=$db->where('corporate_id',$co->id)->order_by('id')->get('shareholders')->result();
     $idfile=$db->where('lead_id',$bl)->where('doc_type','id_file')->get('crm_lead_documents')->row()->file_path;
-    check_sales(count($live)===2&&$live[0]->last_name==='Phiri-Banda'&&$live[0]->idfile===$idfile&&$live[1]->idfile===null,'shareholders.idfile set for the shareholder whose ID file was uploaded');
+    check_sales(count($live)===2&&$live[0]->last_name==='Phiri-Banda'&&is_file($GLOBALS['root'].'uploads/Acme Ltd/'.$live[0]->idfile)&&file_get_contents($GLOBALS['root'].'uploads/Acme Ltd/'.$live[0]->idfile)===file_get_contents($GLOBALS['root'].'uploads/'.$idfile)&&$live[1]->idfile===null,'shareholders.idfile set for the shareholder whose ID file was uploaded');
     check_sales($db->where('corporate_id',$co->id)->count_all_results('corporate_shareholders')===2,'corporate_shareholders linked');
     check_sales(count($GLOBALS['loan_calls'])===2&&$GLOBALS['loan_calls'][1]['customer_type']==='institution','Institution loan created');
 } finally {

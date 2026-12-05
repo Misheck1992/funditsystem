@@ -17,7 +17,10 @@ $db->query("INSERT INTO branches VALUES (1,'B01','Main')");
 $db->query('CREATE TEMPORARY TABLE menu (id INT,label VARCHAR(50),menu_type_id INT)');
 $db->query("INSERT INTO menu VALUES (77,'CRM',1),(78,'CRM',2)");
 $db->query('CREATE TEMPORARY TABLE loan_products (loan_product_id INT PRIMARY KEY,product_name VARCHAR(50),minimum_principal DECIMAL(18,2) NULL,maximum_principal DECIMAL(18,2) NULL,interest_min DECIMAL(8,2) NULL,interest_max DECIMAL(8,2) NULL)');
-$db->query('CREATE TEMPORARY TABLE geo_countries (id INT,name VARCHAR(50),code VARCHAR(2))');
+$db->query('CREATE TEMPORARY TABLE geo_countries (name VARCHAR(100) NOT NULL,id VARCHAR(2) NOT NULL,abv3 CHAR(3),code CHAR(3),slug VARCHAR(100))');
+$db->query("INSERT INTO geo_countries VALUES ('Zambia','ZM','ZMB','894','zambia'),('Malawi','MW','MWI','454','malawi')");
+$db->query('CREATE TEMPORARY TABLE currencies (currency_id INT PRIMARY KEY,currency_code CHAR(3) NOT NULL,currency_name VARCHAR(100))');
+$db->query("INSERT INTO currencies VALUES (146,'USD','US Dollar'),(159,'ZMW','Zambian Kwacha')");
 $db->query('CREATE TEMPORARY TABLE activity_logger (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,activity TEXT,activity_cate VARCHAR(50),old_data TEXT,new_data TEXT)');
 $GLOBALS['uid']=5; $GLOBALS['agent']=false; $GLOBALS['allow']=false; $GLOBALS['flash']=array(); $GLOBALS['views']=array(); $GLOBALS['post']=array(); $GLOBALS['method']='get'; $GLOBALS['get']=array();
 function log_activity($data) { return get_instance()->db->insert('activity_logger',$data); }
@@ -88,6 +91,9 @@ $url=$run(function() use($c,$id){$c->edit($id,'personal');});
 $lead=$m->get($id);
 check_sales($url==="Crm_leads/edit/$id/personal"&&$GLOBALS['flash']['success']==='Draft saved','Save stays on the step with Draft saved');
 check_sales($lead->details->Firstname==='Ann'&&(int)$lead->branch_id===1,'Details and branch saved');
+$GLOBALS['post']=array('PhoneNumber__code'=>'+260','PhoneNumber__number'=>'971 234 567','kinPhonenumber__code'=>'+260','kinPhonenumber__number'=>'');
+$run(function() use($c,$id){$c->edit($id,'personal');});
+check_sales($m->get($id)->details->PhoneNumber==='+260971234567'&&$m->get($id)->details->kinPhonenumber===null,'Code and number are joined as the admin joins them; an empty number clears the phone');
 $GLOBALS['post']=array('account_name'=>array('Ann','',''),'account_number'=>array('123','',''),'bank_name'=>array('ZB','',''),'bank_branch'=>array('Lusaka','',''));
 $run(function() use($c,$id){$c->edit($id,'bank');});
 check_sales(count($m->get($id)->bank_details)===1&&$m->get($id)->bank_details[0]->bank_branch==='Lusaka','Bank rows saved with province, blank rows skipped');
@@ -99,7 +105,7 @@ $GLOBALS['flash']=array(); $GLOBALS['post']=array('step'=>'../../evil','doc_type
 check_sales($run(function() use($c,$id){$c->upload($id);})==='Crm_leads/edit/'.$id.'/kyc','Upload redirect step whitelisted');
 $GLOBALS['post']['step']='bank';
 check_sales($run(function() use($c,$id){$c->upload($id);})==='Crm_leads/edit/'.$id.'/bank','Upload redirect keeps a valid step');
-$GLOBALS['post']=array('loan_product_id'=>'','amount'=>'1000','months'=>'6','interest'=>'5','currency'=>'ZMW','loan_date'=>'2026-12-01','month'=>array('Jan'),'year'=>array('2026'),'credit'=>array('10'),'debit'=>array('5'));
+$GLOBALS['post']=array('loan_product_id'=>'','amount'=>'1000','months'=>'6','interest'=>'5','currency'=>'ZMW','loan_date'=>'2026-12-01','month'=>array('January'),'year'=>array('2026'),'credit'=>array('10'),'debit'=>array('5'));
 $url=$run(function() use($c,$id){$c->edit($id,'application');});
 $lead=$m->get($id);
 check_sales(count($lead->applications)===1&&count($lead->applications[0]->statements)===1&&strpos($url,'application')!==false,'Application and statements saved');
@@ -107,7 +113,7 @@ check_sales(count($lead->applications)===1&&count($lead->applications[0]->statem
 // Shareholders step posts id[] so re-saving keeps the rows (and the ID files that point at them).
 $GLOBALS['method']='post'; $GLOBALS['flash']=array();
 $shl=$m->create_lead(array('customer_type'=>'business','source'=>'staff'),array('EntityName'=>'Keep Co'),5);
-$GLOBALS['post']=array('id'=>array('',''),'title'=>array('Mr','Ms'),'first_name'=>array('Sam','Sue'),'last_name'=>array('P','Q'),'gender'=>array('male','female'),'nationality'=>array('',''),'phone_number'=>array('',''),'email_address'=>array('',''),'full_address'=>array('',''),'idtype'=>array('',''),'idnumber'=>array('',''),'percentage_value'=>array('60','40'));
+$GLOBALS['post']=array('id'=>array('',''),'title'=>array('Mr','Mrs'),'first_name'=>array('Sam','Sue'),'last_name'=>array('P','Q'),'gender'=>array('male','female'),'nationality'=>array('',''),'phone_number'=>array('',''),'email_address'=>array('',''),'full_address'=>array('',''),'idtype'=>array('',''),'idnumber'=>array('',''),'percentage_value'=>array('60','40'));
 $run(function() use($c,$shl){$c->edit($shl,'shareholders');});
 $shs=$m->get($shl)->shareholders;
 check_sales(count($shs)===2&&$GLOBALS['flash']['success']==='Draft saved','Shareholders saved through the step');
@@ -224,7 +230,7 @@ check_sales(strpos($html,'Review / delete')===false,'No Review / delete link wit
 $bi=$m->get($id);
 $bid=$m->create_lead(array('customer_type'=>'business','source'=>'staff'),array('EntityName'=>'Acme <b>'),5);
 $bl=$m->get($bid); $bl->shareholders=array((object)array('id'=>3,'title'=>'','first_name'=>'Sh','last_name'=>'Areholder','gender'=>'male','nationality'=>'','phone_number'=>'','email_address'=>'','full_address'=>'','idtype'=>'','idnumber'=>'','percentage_value'=>'100'));
-$common=array('documents'=>array(),'application'=>null,'branches'=>array((object)array('id'=>1,'BranchName'=>'Main')),'products'=>array((object)array('loan_product_id'=>1,'product_name'=>'P')),'countries'=>array((object)array('name'=>'Zambia','code'=>'ZM')),'missing'=>array('Lastname'=>'Last name'));
+$common=array('documents'=>array(),'application'=>null,'branches'=>array((object)array('id'=>1,'BranchName'=>'Main')),'products'=>array((object)array('loan_product_id'=>1,'product_name'=>'P')),'countries'=>array((object)array('name'=>'Zambia','id'=>'ZM','code'=>'894')),'currencies'=>array((object)array('currency_id'=>159,'currency_code'=>'ZMW')),'missing'=>array('Lastname'=>'Last name'));
 foreach(array(array($bi,array('personal','contacts','employment','kin','bank','kyc','application','review')),array($bl,array('entity','address','shareholders','documents','application','review'))) as $pair) {
     foreach($pair[1] as $st) {
         $out=$view('crm/lead_form.php',array('lead'=>$pair[0],'step'=>$st,'steps'=>array($st=>$st))+$common);
@@ -232,6 +238,18 @@ foreach(array(array($bi,array('personal','contacts','employment','kin','bank','k
         if(!in_array($st,array('review','documents'),true)) check_sales(strpos($out,'Crm_leads/edit/'.$pair[0]->id.'/'.$st)!==false,"Step $st form posts to its URL");
     }
 }
+// The steps offer the admin forms' own choices and formats.
+$step_html=function($lead,$st) use($view,$common){return $view('crm/lead_form.php',array('lead'=>$lead,'step'=>$st,'steps'=>array($st=>$st))+$common);};
+$h=$step_html($bi,'personal');
+check_sales(strpos($h,'name="PhoneNumber__code"')!==false&&strpos($h,'<option value="+265"')!==false&&strpos($h,'name="PhoneNumber__number"')!==false,'Phone: country code picker and number, as the admin form');
+$h=$step_html($bi,'kyc');
+check_sales(strpos($h,'value="DRIVING_LISENCE"')!==false&&strpos($h,'Driving Licence')!==false&&strpos($h,'WORK_PERMIT')===false,'ID types: the admin form\'s three, spelt as the live table accepts');
+$h=$step_html($bl,'entity');
+check_sales(strpos($h,'<option value="ZM"')!==false&&strpos($h,'value="894"')===false&&strpos($h,'Government Entity')!==false,'Business country posts the two-letter code; admin entity types offered');
+$h=$step_html($bl,'shareholders');
+check_sales(strpos($h,'<select class="form-control" name="nationality[]"')!==false&&strpos($h,'<option value="894"')!==false&&strpos($h,'value="DRIVER_LICENSE"')!==false&&strpos($h,'value="Bishop"')!==false,'Shareholder nationality, ID type and title are the admin form\'s selects');
+$h=$step_html($bi,'application');
+check_sales(strpos($h,'<option value="159"')!==false&&strpos($h,'name="crb_search"')!==false&&strpos($h,'name="pacra_search"')!==false&&preg_match('/<select[^>]*name="previous_facilities"/',$h)&&strpos($h,'Processing Fee (%)')!==false&&strpos($h,'<option value="January"')!==false,'Application: currency by id, CRB/PACRA/previous facilities Yes/No, fee in %, month names');
 $draft_app=(object)array('id'=>44,'reference'=>'LA-2612-00044','status'=>'draft','statements'=>array());
 $appview=$view('crm/lead_form.php',array('lead'=>$bi,'step'=>'application','steps'=>array('application'=>'A'),'application'=>$draft_app)+$common);
 check_sales(strpos($appview,'Crm_leads/delete_application/'.$bi->id)!==false&&strpos($appview,'Delete this application')!==false,'Draft application shows a delete button');

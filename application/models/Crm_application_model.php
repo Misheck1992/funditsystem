@@ -7,7 +7,7 @@ class Crm_application_model extends CI_Model
 {
     const FIELDS = array(
         'loan_product_id', 'amount', 'months', 'interest', 'currency', 'loan_date', 'narration',
-        'processing_fee', 'off_taker', 'previous_facilities', 'past_loans_comment', 'security_notes',
+        'processing_fee', 'off_taker', 'crb_search', 'pacra_search', 'previous_facilities', 'past_loans_comment', 'security_notes',
         'bank_statement_notes', 'about_transaction', 'risk_analysis',
     );
     const STATUSES = array('submitted', 'approved', 'rejected', 'sent_back');
@@ -51,6 +51,16 @@ class Crm_application_model extends CI_Model
         }
     }
 
+    // As the admin's corporate loan form (Loan.php): an off-taker only on a business loan, and it is the id of an
+    // approved corporate customer of the off_taker category.
+    private function assert_off_taker($lead, $off_taker)
+    {
+        if ($lead->customer_type !== 'business') throw new Crm_rule_exception('An off-taker applies to business loans only.');
+        $v = trim((string) $off_taker);
+        $ok = ctype_digit($v) && $this->db->where(array('id' => (int) $v, 'category' => 'off_taker', 'approval_status' => 'Approved'))->count_all_results('corporate_customers') === 1;
+        if (!$ok) throw new Crm_rule_exception('Choose an approved off-taker from the list.');
+    }
+
     // Loan terms are checked whenever they are given (approval divides by months), with or without a product.
     private function assert_loan_values(array $clean)
     {
@@ -89,6 +99,8 @@ class Crm_application_model extends CI_Model
             $clean[$f] = $v === '' ? null : $v;
         }
         $this->assert_loan_values($clean);
+        $clean = $this->Crm_lead_model->formats()->application($clean);
+        if (isset($clean['off_taker']) && $clean['off_taker'] !== null) $this->assert_off_taker($lead, $clean['off_taker']);
         $client_ref = isset($data['client_ref']) && $data['client_ref'] !== '' ? (string) $data['client_ref'] : null;
         $existing = null;
         if ($application_id) {
@@ -155,6 +167,7 @@ class Crm_application_model extends CI_Model
                     $v = isset($r[$k]) && is_string($r[$k]) ? trim($r[$k]) : ($r[$k] ?? null);
                     $row[$k] = $v === '' ? null : $v;
                 }
+                $row = $this->Crm_lead_model->formats()->statement($row);
                 $this->db->insert('crm_loan_application_statements', $row);
             }
             $this->db->where('id', $lead->id)->update('crm_leads', array('updated_at' => date('Y-m-d H:i:s')));

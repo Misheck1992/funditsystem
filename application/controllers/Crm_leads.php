@@ -26,7 +26,7 @@ class Crm_leads extends CI_Controller
     const DETAIL_STEPS = array('personal', 'contacts', 'employment', 'kin', 'kyc', 'entity', 'address');
     const APPLICATION_FIELDS = array(
         'loan_product_id', 'amount', 'months', 'interest', 'currency', 'loan_date', 'narration',
-        'processing_fee', 'off_taker', 'previous_facilities', 'past_loans_comment', 'security_notes',
+        'processing_fee', 'off_taker', 'crb_search', 'pacra_search', 'previous_facilities', 'past_loans_comment', 'security_notes',
         'bank_statement_notes', 'about_transaction', 'risk_analysis',
     );
 
@@ -134,6 +134,11 @@ class Crm_leads extends CI_Controller
             'branches' => $this->db->order_by('BranchName')->get('branches')->result(),
             'products' => $this->db->order_by('product_name')->get('loan_products')->result(),
             'countries' => $this->db->order_by('name')->get('geo_countries')->result(),
+            'currencies' => $this->db->select('currency_id, currency_code')->order_by('currency_code')->get('currencies')->result(),
+            // As the admin's corporate loan form (Loan.php): approved off-takers, business loans only.
+            'off_takers' => $lead->customer_type === 'business'
+                ? $this->db->select('id, EntityName')->where('category', 'off_taker')->where('approval_status', 'Approved')->order_by('EntityName')->get('corporate_customers')->result()
+                : array(),
             'missing' => $this->flash_missing($lead),
         ));
     }
@@ -159,7 +164,7 @@ class Crm_leads extends CI_Controller
     private function save_step($lead, $step)
     {
         $id = (int) $lead->id;
-        $post = $this->input->post(null, true) ?: array();
+        $post = self::join_phones($this->input->post(null, true) ?: array());
         $back = 'Crm_leads/edit/' . $id . '/' . $step;
         if (!in_array($step, array_merge(self::DETAIL_STEPS, array('bank', 'shareholders', 'application')), true)) redirect($back);
         try {
@@ -196,6 +201,19 @@ class Crm_leads extends CI_Controller
             $this->Crm_application_model->save_statements($app_id, $this->rows($post, array('month', 'year', 'credit', 'debit')), $this->uid());
             return $app_id;
         });
+    }
+
+    // The phone widgets post <field>__code and <field>__number; the admin form stores them joined (+260971234567).
+    public static function join_phones(array $post)
+    {
+        foreach (array_keys($post) as $key) {
+            if (substr($key, -8) !== '__number') continue;
+            $field = substr($key, 0, -8);
+            $number = trim((string) $post[$key]);
+            $post[$field] = $number === '' ? '' : trim((string) ($post[$field . '__code'] ?? '')) . $number;
+            unset($post[$key], $post[$field . '__code']);
+        }
+        return $post;
     }
 
     // Turns parallel array fields (name[]) into row arrays and drops rows with every field blank.

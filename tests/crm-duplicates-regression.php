@@ -50,12 +50,12 @@ $flags=json_decode($db->where('id',$a)->get('crm_leads')->row()->duplicate_flags
 check_sales(count($flags['blocking'])===1,'save_details refresh finds blocking');
 
 // phone only: warning, not blocking
-$p=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('Firstname'=>'Pat','PhoneNumber'=>'0977123456'),5);
+$p=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('Firstname'=>'Pat','PhoneNumber'=>'+260977123456'),5);
 $f=$d->find($p);
 check_sales(count($f['blocking'])===0&&count($f['warnings'])===1&&$f['warnings'][0]->customer_id===2&&$f['warnings'][0]->match_on==='phone','Phone only gives a warning');
 
 // short phone / empty ID never match
-$s=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('PhoneNumber'=>'12345','IDNumber'=>''),5);
+$s=$m->create_lead(array('customer_type'=>'individual','source'=>'staff'),array('PhoneNumber'=>'+2609123','IDNumber'=>'') /* valid for the admin form, too short to compare */,5);
 $f=$d->find($s);
 check_sales(!$f['blocking']&&!$f['warnings']&&!$f['open_leads'],'Short phone and empty ID never match');
 

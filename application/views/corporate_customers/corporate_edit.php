@@ -146,7 +146,7 @@ $existing_shareholders = get_all_shareholders($id);
 
                                     foreach ($countryd as $item){
                                         ?>
-                                        <option value="<?php echo $item->code; ?>" <?php if($item->code==$Country){echo "selected";} ?>><?php echo $item->name?></option>
+                                        <option value="<?php echo $item->id; ?>" <?php if($item->id==$Country){echo "selected";} ?>><?php echo $item->name?></option>
 
                                         <?php
                                     }

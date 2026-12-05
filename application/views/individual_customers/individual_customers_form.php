@@ -644,7 +644,7 @@ textarea.form-control {
                                             <option value="">Select ID Type</option>
                                             <option value="NATIONAL_IDENTITY_CARD">National Identity Card</option>
                                             <option value="PASSPORT">Passport</option>
-                                            <option value="DRIVING_LICENCE">Driving Licence</option>
+                                            <option value="DRIVING_LISENCE">Driving Licence</option>
                                         </select>
                                     </div>
                                 </div>

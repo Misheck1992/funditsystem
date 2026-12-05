@@ -3,10 +3,7 @@
 ob_start(); require __DIR__.'/crm-applications-regression.php'; ob_end_clean();
 $w=$test_ci->Crm_workflow_model; $GLOBALS['audit_fail']=false; $GLOBALS['uid']=5; $GLOBALS['agent']=false;
 $db->query('DELETE FROM crm_leads'); $db->query('DELETE FROM crm_loan_applications'); $db->query('DELETE FROM crm_lead_events');
-function throws_rule($fn,$label,$needle=null) {
-    try {$fn();} catch(Crm_rule_exception $e) {check_sales($needle===null||stripos($e->getMessage(),$needle)!==false,$label.' (message: '.$e->getMessage().')'); return $e;}
-    throw new RuntimeException($label.' did not throw');
-}
+
 function status_of($table,$id) {return get_instance()->db->where('id',$id)->get($table)->row()->status;}
 function events($lid,$action) {return get_instance()->db->where('lead_id',$lid)->where('action',$action)->count_all_results('crm_lead_events');}
 
@@ -15,7 +12,7 @@ $aid=$a->save_application($lid,array('loan_product_id'=>1,'amount'=>10000,'month
 $e=throws_rule(function() use($w,$lid){$w->submit($lid,5);},'Incomplete submit','Complete the missing items');
 check_sales(!empty($e->details['missing'])&&status_of('crm_leads',$lid)==='draft','Missing details given, still draft');
 
-$m->save_details($lid,array('Title'=>'Ms','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'F','DateOfBirth'=>'1990-01-01','PhoneNumber'=>'099','Province'=>'P','City'=>'C','Profession'=>'X','SourceOfIncome'=>'Y','GrossMonthlyIncome'=>1,'IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'1'),5);
+$m->save_details($lid,array('Title'=>'Mrs','Firstname'=>'Ann','Lastname'=>'Banda','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01','PhoneNumber'=>'+260971234567','EmailAddress'=>'ann@example.com','Country'=>'Zambia','IssueDate'=>'2015-01-01','Province'=>'P','City'=>'C','Profession'=>'X','SourceOfIncome'=>'Y','GrossMonthlyIncome'=>1,'IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'1'),5);
 foreach(array('id_front','photograph') as $t) $db->insert('crm_lead_documents',array('lead_id'=>$lid,'doc_type'=>$t,'file_path'=>'crm/x/'.$t.'.jpg'));
 // no non-deleted application => blocked even at 100%
 $db->where('id',$aid)->update('crm_loan_applications',array('status'=>'deleted'));

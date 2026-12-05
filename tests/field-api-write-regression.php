@@ -62,9 +62,9 @@ function upload($lead_id,$token,array $fields) {
 
 try {
 $t7=token_for('agent7'); $t8=token_for('agent8');
-$full=array('Title'=>'Mrs','Firstname'=>'Ann','Lastname'=>'Phiri','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01','PhoneNumber'=>'0971234567',
+$full=array('Title'=>'Mrs','Firstname'=>'Ann','Lastname'=>'Phiri','Gender'=>'FEMALE','DateOfBirth'=>'1990-01-01','PhoneNumber'=>'+260971234567',
     'Province'=>'Lusaka','City'=>'Lusaka','Profession'=>'Teacher','SourceOfIncome'=>'Salary','GrossMonthlyIncome'=>'9000',
-    'IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'222222/22/2','Country'=>'Zambia','AddressLine1'=>'Plot 1');
+    'IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'222222/22/2','IssueDate'=>'2015-01-01','EmailAddress'=>'ann@example.com','Country'=>'Zambia','AddressLine1'=>'Plot 1');
 
 // Create
 list($s,$p)=api('lead_create',array(),$t7,array('client_ref'=>'r1','customer_type'=>'individual','details'=>array('Firstname'=>'Ann')));

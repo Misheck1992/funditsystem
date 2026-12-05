@@ -23,10 +23,10 @@ $db->query("INSERT INTO loan_products VALUES (1,'Salary Advance',NULL,NULL,NULL,
 $db->query('CREATE TEMPORARY TABLE employees (id INT PRIMARY KEY,Firstname VARCHAR(50),Lastname VARCHAR(50),Role INT)');
 $db->query("INSERT INTO employees VALUES (5,'Cap','Turer',2),(9,'Rev','Iewer',2)");
 // A submitted lead captured by user 5, reviewed by user 9.
-$lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','officer_id'=>5),array('Firstname'=>'Rev','Lastname'=>'Iew <i>','PhoneNumber'=>'0977000111','IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'555555/55/5','EmailAddress'=>'r@x.zm'),5);
+$lid=$m->create_lead(array('customer_type'=>'individual','source'=>'staff','officer_id'=>5),array('Firstname'=>'Rev','Lastname'=>'Iew <i>','PhoneNumber'=>'+260977000111','IDType'=>'NATIONAL_IDENTITY_CARD','IDNumber'=>'555555/55/5','EmailAddress'=>'r@x.zm'),5);
 $m->save_bank_details($lid,array(array('account_name'=>'Rev','account_number'=>'9','bank_name'=>'Zanaco','bank_branch'=>'Lusaka')),5);
 $aid=$test_ci->Crm_application_model->save_application($lid,array('loan_product_id'=>1,'amount'=>5000,'months'=>6,'interest'=>10,'currency'=>'ZMW','loan_date'=>'2026-12-01'),null,5);
-$test_ci->Crm_application_model->save_statements($aid,array(array('month'=>'Nov','year'=>'2026','credit'=>100,'debit'=>50)),5);
+$test_ci->Crm_application_model->save_statements($aid,array(array('month'=>'November','year'=>'2026','credit'=>100,'debit'=>50)),5);
 $db->where('id',$aid)->update('crm_loan_applications',array('status'=>'submitted'));
 $db->where('id',$lid)->update('crm_leads',array('status'=>'submitted','branch_id'=>1,'latitude'=>-15.4167,'longitude'=>28.2833,'submitted_at'=>'2026-12-01 09:00:00'));
 $db->insert('crm_lead_documents',array('lead_id'=>$lid,'doc_type'=>'id_front','file_path'=>'crm/LD/id_front_ab12.jpg','original_name'=>'front.jpg','mime'=>'image/jpeg','size'=>9,'uploaded_by'=>5));

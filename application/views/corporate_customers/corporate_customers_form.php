@@ -143,7 +143,7 @@ $zambian_provinces = [
 
                                     foreach ($countryd as $item){
                                         ?>
-                                        <option value="<?php echo $item->code; ?>"><?php echo $item->name?></option>
+                                        <option value="<?php echo $item->id; ?>"><?php echo $item->name?></option>
 
                                         <?php
                                     }

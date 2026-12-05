@@ -3,7 +3,10 @@ $esc=function($value){return htmlspecialchars((string)$value,ENT_QUOTES,'UTF-8')
 $csrf=$this->config->item('csrf_protection')?'<input type="hidden" name="'.$esc($this->security->get_csrf_token_name()).'" value="'.$esc($this->security->get_csrf_hash()).'">':'';
 $enums=$this->config->item('crm_enums'); $required_map=$this->config->item('crm_required'); $required=isset($required_map[$lead->customer_type])?$required_map[$lead->customer_type]:array();
 $details=$lead->details; $existing=$lead->applicant_kind==='existing';
-$nice=function($v){return ucwords(strtolower(str_replace('_',' ',$v)));};
+$labels=(array)$this->config->item('crm_enum_labels');
+$nice=function($v) use($labels){return isset($labels[$v])?$labels[$v]:ucwords(strtolower(str_replace('_',' ',$v)));};
+// An admin option list (config crm_enums) as value => label.
+$opts=function($list) use($enums,$nice){$o=array(); foreach($enums[$list] as $v) $o[$v]=$nice($v); return $o;};
 $val=function($name) use($details,$lead){
     if($name==='branch_id') return (string)$lead->branch_id;
     return ($details && isset($details->$name) && $details->$name!==null)?(string)$details->$name:'';
@@ -17,12 +20,23 @@ $select=function($name,$label,array $options,$col='col-md-4') use($val,$esc,$sta
     foreach($options as $v=>$l) $h.='<option value="'.$esc($v).'"'.((string)$v===$cur?' selected':'').'>'.$esc($l).'</option>';
     return $h.'</select></div></div>';
 };
+// The admin form's phone: country code picker + number, joined by the controller (+260971234567).
+$phone_codes=(array)$this->config->item('crm_phone_codes');
+$phone=function($name,$label,$col='col-md-4') use($val,$esc,$star,$phone_codes){
+    $cur=$val($name); $code=$phone_codes[0]; $number=$cur;
+    foreach($phone_codes as $c) if($cur!=='' && strpos($cur,$c)===0){$code=$c; $number=substr($cur,strlen($c)); break;}
+    $h='<div class="'.$col.' col-sm-6"><div class="form-group"><label class="form-label">'.$esc($label).$star($name).'</label><div class="input-group">'
+        .'<select class="form-control" name="'.$name.'__code" style="max-width:110px">';
+    foreach($phone_codes as $c) $h.='<option value="'.$esc($c).'"'.($c===$code?' selected':'').'>'.$esc($c).'</option>';
+    return $h.'</select><input type="text" class="form-control" name="'.$name.'__number" id="'.$name.'" value="'.$esc($number).'" placeholder="971234567"></div></div></div>';
+};
 $textarea=function($name,$label,$col='col-md-4') use($val,$esc,$star){
     return '<div class="'.$col.'"><div class="form-group"><label class="form-label">'.$esc($label).$star($name).'</label><textarea class="form-control" rows="3" name="'.$name.'" id="'.$name.'">'.$esc($val($name)).'</textarea></div></div>';
 };
 $provinces=Crm_leads::PROVINCES;
 $branch_options=array(); foreach($branches as $b) $branch_options[$b->id]=$b->BranchName;
-$ctx=compact('lead','step','steps','documents','application','branches','products','countries','missing','esc','csrf','enums','required','details','existing','nice','val','star','input','select','textarea','provinces','branch_options');
+$currencies=isset($currencies)?$currencies:array(); $off_takers=isset($off_takers)?$off_takers:array();
+$ctx=compact('lead','step','steps','documents','application','branches','products','countries','currencies','off_takers','missing','esc','csrf','enums','required','details','existing','nice','opts','phone','val','star','input','select','textarea','provinces','branch_options');
 $has_form=!in_array($step,array('review','documents'),true);
 ?>
 <style>

@@ -32,8 +32,8 @@ check_sales($db->count_all('crm_loan_applications')===$napps,'Invalid new applic
 check_sales((float)$db->where('id',$aid)->get('crm_loan_applications')->row()->amount===10000.0,'Rejected values not saved');
 $a->save_application($lid,array('amount'=>12000),$aid,5);
 check_sales((float)$db->where('id',$aid)->get('crm_loan_applications')->row()->amount===12000.0&&(int)$db->where('id',$aid)->get('crm_loan_applications')->row()->months===12,'Update changes only given fields');
-$a->save_statements($aid,array(array('month'=>'Jan','year'=>'2026','credit'=>100,'debit'=>50),array('month'=>'Feb','year'=>'2026','credit'=>10,'debit'=>5)),5);
-$a->save_statements($aid,array(array('month'=>'Mar','year'=>'2026','credit'=>1,'debit'=>1)),5);
+$a->save_statements($aid,array(array('month'=>'January','year'=>'2026','credit'=>100,'debit'=>50),array('month'=>'February','year'=>'2026','credit'=>10,'debit'=>5)),5);
+$a->save_statements($aid,array(array('month'=>'March','year'=>'2026','credit'=>1,'debit'=>1)),5);
 check_sales($db->where('application_id',$aid)->count_all_results('crm_loan_application_statements')===1,'Statements replaced');
 
 $a->save_application($lid,array('loan_product_id'=>2,'amount'=>999999,'interest'=>99),$aid,5);
@@ -42,6 +42,36 @@ $a->save_application($lid,array('loan_product_id'=>3,'amount'=>500,'interest'=>9
 try {$a->save_application($lid,array('amount'=>1001),$aid,5); throw new LogicException('max only');} catch(Crm_rule_exception $e) {check_sales(true,'Only-max product rejects above max');}
 $a->save_application($lid,array('loan_product_id'=>1,'amount'=>12000,'interest'=>10),$aid,5);
 
+// Admin formats: the application holds what the admin loan form posts.
+$fa=$a->save_application($lid,array('currency'=>'usd','crb_search'=>'Yes','pacra_search'=>'No','previous_facilities'=>'No','processing_fee'=>'2.5','client_ref'=>'fmt-app'),null,5);
+$fr=$db->where('id',$fa)->get('crm_loan_applications')->row();
+check_sales($fr->currency==='146'&&$fr->crb_search==='Yes'&&$fr->pacra_search==='No'&&$fr->previous_facilities==='No','Currency stored as its id; CRB, PACRA and previous facilities as Yes/No');
+check_sales($db->where('id',$aid)->get('crm_loan_applications')->row()->currency==='159','A currency given as a code is stored as its id');
+foreach (array(
+    'unknown currency'=>array(array('currency'=>'XYZ'),'Currency'),
+    'currency id that does not exist'=>array(array('currency'=>'999'),'Currency'),
+    'CRB search not Yes/No'=>array(array('crb_search'=>'Maybe'),'CRB'),
+    'PACRA search not Yes/No'=>array(array('pacra_search'=>'yes'),'PACRA'),
+    'previous facilities as free text'=>array(array('previous_facilities'=>'Two loans with Zanaco'),'Previous facilities'),
+    'loan date in another format'=>array(array('loan_date'=>'01/12/2026'),'Loan date'),
+    'negative processing fee'=>array(array('processing_fee'=>'-1'),'Processing fee'),
+) as $label=>$case) throws_rule(function() use($a,$lid,$fa,$case){$a->save_application($lid,$case[0],$fa,5);},'Application refuses '.$label,$case[1]);
+$a->save_statements($fa,array(array('month'=>'November','year'=>'2026','credit'=>'900','debit'=>'400')),5);
+check_sales($db->where('application_id',$fa)->get('crm_loan_application_statements')->row()->month==='November','Statement month as the admin names it');
+foreach (array('short month'=>array(array('month'=>'Nov'),'month'),'two-digit year'=>array(array('month'=>'May','year'=>'26'),'year'),'text credit'=>array(array('month'=>'May','credit'=>'lots'),'credit')) as $label=>$case) {
+    throws_rule(function() use($a,$fa,$case){$a->save_statements($fa,array($case[0]),5);},'Statement refuses '.$label,$case[1]);
+}
+$db->where('application_id',$fa)->delete('crm_loan_application_statements'); $db->where('id',$fa)->delete('crm_loan_applications'); // later checks count this lead's applications
+// Off-taker as the admin's corporate loan form: business loans only, an approved off-taker's id.
+$db->query("ALTER TABLE corporate_customers ADD COLUMN category VARCHAR(20) NULL");
+$db->query("INSERT INTO corporate_customers (id,EntityName,approval_status,added_by,category) VALUES (801,'Buyer Ltd','Approved',5,'off_taker'),(802,'Pending Buyer','Not Approved',5,'off_taker'),(803,'Client Co','Approved',5,'client')");
+$ob=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>1),array('EntityName'=>'Seller Ltd'),5);
+$oa=$a->save_application($ob,array('off_taker'=>'801','client_ref'=>'ot1'),null,5);
+check_sales($db->where('id',$oa)->get('crm_loan_applications')->row()->off_taker==='801','A business loan takes an approved off-taker by id');
+foreach (array('not approved'=>'802','a client'=>'803','a name'=>'Buyer Ltd','unknown'=>'999') as $label=>$v) {
+    throws_rule(function() use($a,$ob,$oa,$v){$a->save_application($ob,array('off_taker'=>$v),$oa,5);},"Off-taker refused: $label",'off-taker');
+}
+throws_rule(function() use($a,$lid){$a->save_application($lid,array('off_taker'=>'801','client_ref'=>'ot2'),null,5);},'An individual loan takes no off-taker','business');
 // Existing customer attach
 $x1=$a->attach_for_existing_customer('individual',1,array('client_ref'=>'e1')+$data,array('source'=>'staff','branch_id'=>1),5);
 $x2=$a->attach_for_existing_customer('individual',1,array('client_ref'=>'e2')+$data,array('source'=>'staff','branch_id'=>1),5);

@@ -28,7 +28,7 @@ $db->query('CREATE TEMPORARY TABLE proofofidentity (id INT AUTO_INCREMENT PRIMAR
 $db->query('CREATE TEMPORARY TABLE corporate_customers (id INT PRIMARY KEY,EntityName VARCHAR(100),RegistrationNumber VARCHAR(100),TaxIdentificationNumber VARCHAR(100),phone_number VARCHAR(30),contact_email VARCHAR(100),Branch VARCHAR(255),approval_status VARCHAR(20),added_by INT,category VARCHAR(20))');
 $db->query('CREATE TEMPORARY TABLE branches (id INT PRIMARY KEY,Code VARCHAR(10),BranchName VARCHAR(50))');
 $db->query('CREATE TEMPORARY TABLE loan_products (loan_product_id INT PRIMARY KEY,product_name VARCHAR(50),minimum_principal DECIMAL(18,2) NULL,maximum_principal DECIMAL(18,2) NULL,interest_min DECIMAL(8,2) NULL,interest_max DECIMAL(8,2) NULL)');
-$db->query('CREATE TEMPORARY TABLE geo_countries (id INT,name VARCHAR(50),code VARCHAR(5))');
+$db->query('CREATE TEMPORARY TABLE geo_countries (name VARCHAR(100) NOT NULL,id VARCHAR(2) NOT NULL,abv3 CHAR(3),code CHAR(3),slug VARCHAR(100))');
 $db->query('CREATE TEMPORARY TABLE currencies (currency_id INT PRIMARY KEY,currency_code VARCHAR(5),currency_name VARCHAR(50))');
 
 $db->query("INSERT INTO roles VALUES (3,'Sales Agent'),(4,'Loan Officer')");
@@ -38,7 +38,7 @@ $db->query("INSERT INTO menuitems (id,method) VALUES (50,'Crm_leads/edit')");
 $db->query("INSERT INTO access (roleid,controllerid) VALUES (3,50),(4,50)");
 $db->query("INSERT INTO branches VALUES (1,'B01','Main')");
 $db->query("INSERT INTO loan_products VALUES (1,'Salary Advance',NULL,NULL,NULL,NULL)");
-$db->query("INSERT INTO geo_countries VALUES (1,'Zambia','ZM')");
+$db->query("INSERT INTO geo_countries VALUES ('Zambia','ZM','ZMB','894','zambia')");
 $db->query("INSERT INTO currencies VALUES (1,'ZMW','Zambian Kwacha'),(2,'USD','US Dollar')");
 $db->query("INSERT INTO individual_customers VALUES (1,501,'Mine','','Customer','0977','', '1','APPROVED','7'),(2,502,'Theirs','','Person','0966','','1','APPROVED','8'),(3,503,'Gone','','Away','0955','','1','Rejected','7')");
 $db->query("INSERT INTO proofofidentity (IDType,IDNumber,ClientId) VALUES ('NATIONAL_IDENTITY_CARD','111111/11/1',501)");

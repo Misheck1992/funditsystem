@@ -172,24 +172,20 @@ class Crm_approval_model extends CI_Model
         throw new Crm_rule_exception($field . ' "' . $value . '" is not accepted. Use one of: ' . implode(', ', $allowed) . '.');
     }
 
-    // Staged values bound for live enum columns must be values those columns accept (config crm_enums).
+    // Everything bound for the live tables is checked again against the admin forms' values and formats
+    // (libraries/Crm_formats.php), so data saved before a rule existed cannot slip through.
     private function assert_live_values($lead)
     {
-        $enums = $this->config->item('crm_enums');
-        $d = $this->details($lead);
-        if ($lead->customer_type !== 'business') {
-            $this->assert_value('Gender', $d->Gender, $enums['Gender']);
-            $this->assert_value('ID type', $d->IDType, $enums['IDType']);
-            return;
+        $formats = $this->Crm_lead_model->formats();
+        if ($lead->applicant_kind !== 'existing') {
+            $formats->details($lead->customer_type, (array) $this->details($lead));
+            if ($lead->customer_type === 'business') {
+                foreach ($this->db->where('lead_id', (int) $lead->id)->get('crm_lead_shareholders')->result() as $h) $formats->shareholder((array) $h);
+            }
         }
-        $this->assert_value('Entity type', $d->entity_type, $enums['entity_type']);
-        $this->assert_value('Category', $d->category, $enums['category']);
-        $len = (int) $this->config->item('crm_business_country_length');
-        if (!self::blank($d->Country) && strlen((string) $d->Country) !== $len) {
-            throw new Crm_rule_exception('Country "' . $d->Country . '" is not accepted. Use the ' . $len . '-letter country code.');
-        }
-        foreach ($this->db->where('lead_id', (int) $lead->id)->get('crm_lead_shareholders')->result() as $h) {
-            $this->assert_value('Shareholder gender', $h->gender, $enums['shareholder_gender']);
+        foreach ($this->db->where('lead_id', (int) $lead->id)->where('status', 'submitted')->get('crm_loan_applications')->result() as $app) {
+            $formats->application((array) $app);
+            foreach ($this->db->where('application_id', (int) $app->id)->get('crm_loan_application_statements')->result() as $st) $formats->statement((array) $st);
         }
     }
 
@@ -281,7 +277,10 @@ class Crm_approval_model extends CI_Model
         ));
 
         $kyc = $this->pick($d, array('IDType', 'IDNumber', 'IssueDate', 'ExpiryDate'));
-        foreach ($this->latest_by_type($docs, array_keys(self::KYC_COLUMNS)) as $type => $doc) $kyc[self::KYC_COLUMNS[$type]] = $doc->file_path;
+        // As the admin's KYC upload: a generated file name directly under uploads/, stored as the bare name.
+        foreach ($this->latest_by_type($docs, array_keys(self::KYC_COLUMNS)) as $type => $doc) {
+            $kyc[self::KYC_COLUMNS[$type]] = $this->copy_upload($doc, '', bin2hex(random_bytes(8)) . $this->extension($doc));
+        }
         $this->insert_row('proofofidentity', $kyc + array('ClientId' => $client_id));
 
         $this->copy_bank_details($lead, $id);
@@ -295,7 +294,11 @@ class Crm_approval_model extends CI_Model
         $officer = (int) $lead->officer_id;
         $row = $this->pick($d, self::BUSINESS_COLUMNS);
         foreach (array('casual_employees', 'permanent_employees') as $c) $row[$c] = isset($row[$c]) ? (int) $row[$c] : 0;
-        foreach ($this->latest_by_type($docs, self::BUSINESS_DOC_COLUMNS) as $type => $doc) $row[$type] = $doc->file_path;
+        // As Corporate_customers::create_act: uploads/<EntityName>/<rand><original name>, stored as the bare name.
+        $entity_dir = $this->entity_folder($d->EntityName);
+        foreach ($this->latest_by_type($docs, self::BUSINESS_DOC_COLUMNS) as $type => $doc) {
+            $row[$type] = $this->copy_upload($doc, $entity_dir, rand(100, 1000) . $this->safe_name($doc));
+        }
         $row += array(
             'ClientId' => $this->corporate_client_id(), 'approval_status' => 'Approved',
             'Branch' => (string) (int) $lead->branch_id, 'added_by' => $officer,
@@ -311,7 +314,8 @@ class Crm_approval_model extends CI_Model
         $holders = $this->db->where('lead_id', (int) $lead->id)->order_by('id')->get('crm_lead_shareholders')->result();
         foreach ($holders as $h) {
             $sh = $this->pick($h, array('title', 'first_name', 'last_name', 'gender', 'nationality', 'phone_number', 'email_address', 'full_address', 'idtype', 'idnumber'));
-            if (isset($id_files[(int) $h->id])) $sh['idfile'] = $id_files[(int) $h->id]->file_path;
+            // As the admin's shareholder upload: uploads/<EntityName>/<time>_<original name>, stored as the bare name.
+            if (isset($id_files[(int) $h->id])) $sh['idfile'] = $this->copy_upload($id_files[(int) $h->id], $entity_dir, time() . '_' . $this->safe_name($id_files[(int) $h->id]));
             $sid = $this->insert_row('shareholders', $sh + array('corporate_id' => $id, 'added_by' => $officer));
             $this->insert_row('corporate_shareholders', array('corporate_id' => $id, 'shareholder_id' => $sid, 'percentage_value' => (float) $h->percentage_value));
         }
@@ -344,8 +348,8 @@ class Crm_approval_model extends CI_Model
     {
         foreach ($this->db->where('lead_id', (int) $lead->id)->order_by('id')->get('crm_lead_bank_details')->result() as $b) {
             $row = array('customer_id' => $customer_id) + $this->pick($b, array('account_name', 'account_number', 'bank_name'));
-            // Staging keeps the province key; the live column is an INT, so only numeric values go across.
-            $row['bank_branch'] = is_numeric($b->bank_branch) ? (int) $b->bank_branch : null;
+            // The admin form posts a province key into this INT column, which MySQL stores as 0; store the same.
+            $row['bank_branch'] = (int) $b->bank_branch;
             $this->insert_row('bank_details', $row);
         }
     }
@@ -411,22 +415,67 @@ class Crm_approval_model extends CI_Model
         return $relative;
     }
 
+    private function extension($doc)
+    {
+        $ext = strtolower(pathinfo($doc->original_name ?: $doc->file_path, PATHINFO_EXTENSION));
+        return $ext !== '' ? '.' . $ext : '';
+    }
+
+    // The original file name as CodeIgniter's upload class would keep it: no spaces or odd characters.
+    private function safe_name($doc)
+    {
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', basename(str_replace(chr(92), '/', $doc->original_name ?: $doc->file_path)));
+        return trim($name, '.') !== '' ? $name : 'file' . $this->extension($doc);
+    }
+
+    // The admin keeps a business's files in uploads/<EntityName>/ (Corporate_customers::create_act).
+    private function entity_folder($entity_name)
+    {
+        $folder = trim(basename(str_replace(chr(92), '/', (string) $entity_name)), " .");
+        if ($folder === '') throw new Crm_rule_exception('The business needs a name before its documents can be filed.');
+        return $folder . '/';
+    }
+
+    /**
+     * Copies (never moves) a CRM file to uploads/<folder><name>, as the admin's own upload would have placed it.
+     * An existing file is never overwritten: like CodeIgniter's upload, a number is added to the name.
+     * Returns the bare file name, or "<folder><name>" when $with_folder (loan files keep the folder).
+     */
+    private function copy_upload($doc, $folder, $name, $with_folder = false)
+    {
+        $root = $this->site_root() . 'uploads/';
+        $source = $root . $doc->file_path;
+        if (strpos($doc->file_path, '..') !== false || !is_file($source)) {
+            throw new Crm_rule_exception('The file for document "' . ($doc->original_name ?: $doc->doc_type) . '" is missing. Upload it again before approving.');
+        }
+        if (strpos($folder, '..') !== false) throw new Crm_rule_exception('The document folder is not valid.');
+        if ($folder !== '' && !is_dir($root . $folder) && !mkdir($root . $folder, 0755, true)) throw new Crm_rule_exception('Could not create the document folder.');
+        $base = pathinfo($name, PATHINFO_FILENAME);
+        $ext = pathinfo($name, PATHINFO_EXTENSION);
+        $final = $name;
+        for ($i = 1; file_exists($root . $folder . $final); $i++) $final = $base . $i . ($ext !== '' ? '.' . $ext : '');
+        if (!copy($source, $root . $folder . $final)) throw new Crm_rule_exception('Could not copy document "' . ($doc->original_name ?: $doc->doc_type) . '".');
+        $this->copied[] = $root . $folder . $final;
+        return $with_folder ? $folder . $final : $final;
+    }
+
     private function create_loans($lead, $business, $customer_id, array $docs, $reviewer_id)
     {
         $officer = (int) $lead->officer_id;
         $loans = array();
         $apps = $this->db->where('lead_id', (int) $lead->id)->where('status', 'submitted')->order_by('id')->get('crm_loan_applications')->result();
         foreach ($apps as $app) {
-            // Appraisal fields as Loan::create_act builds $appraisal_data (no CRB / PACRA search in the CRM).
+            // Appraisal fields as Loan::create_act builds $appraisal_data; the currency as its id (older rows may hold the code).
+            $app_values = $this->Crm_lead_model->formats()->application((array) $app);
             $appraisal = array();
-            foreach (array('previous_facilities', 'past_loans_comment', 'security_notes', 'bank_statement_notes', 'about_transaction', 'risk_analysis') as $k) {
+            foreach (array('crb_search', 'pacra_search', 'previous_facilities', 'past_loans_comment', 'security_notes', 'bank_statement_notes', 'about_transaction', 'risk_analysis') as $k) {
                 $appraisal[$k] = $app->$k;
             }
             try {
                 $result = $this->Loan_model->add_loan(
                     '', $app->amount, $app->months, $app->interest, $app->loan_product_id, $app->loan_date,
                     $customer_id, $business ? 'institution' : 'individual', null, $app->narration, $officer,
-                    null, 0, $app->currency, is_numeric($app->off_taker) ? (int) $app->off_taker : null,
+                    null, 0, $app_values['currency'], is_numeric($app->off_taker) ? (int) $app->off_taker : null,
                     $app->processing_fee !== null ? $app->processing_fee : 0, $appraisal
                 );
             } catch (Crm_rule_exception $e) {
@@ -450,12 +499,14 @@ class Crm_approval_model extends CI_Model
             }
             foreach ($docs as $doc) {
                 if ((int) $doc->application_id !== (int) $app->id) continue;
-                $name = $doc->original_name ?: basename($doc->file_path);
-                $this->insert_row('loan_files', array('loan_id' => $loan_id, 'file_name' => $name, 'real_file' => $doc->file_path));
+                // As Loan::create_act: uploads/<loan number>/<file name>; real_file = <loan number>/<file name>.
+                $real = $this->copy_upload($doc, $result['loan_number'] . '/', $this->safe_name($doc), true);
+                $name = basename($real);
+                $this->insert_row('loan_files', array('loan_id' => $loan_id, 'file_name' => $name, 'real_file' => $real));
                 $this->insert_row('file_library', array(
                     'owner_type' => 'loan', 'owner_id' => $loan_id,
                     'file_category' => $doc->doc_type === 'bank_statement' ? 'bank_statement' : 'loan_files',
-                    'file_type' => (string) $doc->mime, 'file_name' => $name, 'file_path' => 'uploads/' . $doc->file_path,
+                    'file_type' => (string) $doc->mime, 'file_name' => $name, 'file_path' => 'uploads/' . $real,
                     'file_size' => (int) $doc->size, 'is_public' => 1, 'added_by' => (int) ($doc->uploaded_by ?: $reviewer_id),
                     'description' => 'loan file for loan', 'tags' => '',
                 ));
@@ -487,6 +538,8 @@ class Crm_approval_model extends CI_Model
             }
         } catch (Throwable $e) {
             log_message('error', 'CRM approval notification failed for ' . $customer_type . ' ' . (int) $customer_id . ': ' . $e->getMessage());
+            // A helper that failed half way may leave a query half built; it must not leak into the next query.
+            $this->db->reset_query();
         }
     }
 }

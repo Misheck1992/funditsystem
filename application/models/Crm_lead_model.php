@@ -8,6 +8,7 @@ class Crm_lead_model extends CI_Model
     const EDITABLE = array('draft', 'sent_back');
     private $in_tx = false;
     private $columns = array();
+    private $formats;
 
     public function __construct()
     {
@@ -105,6 +106,16 @@ class Crm_lead_model extends CI_Model
         return $this->columns[$table];
     }
 
+    // The admin forms' values and formats (libraries/Crm_formats.php).
+    public function formats()
+    {
+        if ($this->formats === null) {
+            require_once APPPATH . 'libraries/Crm_formats.php';
+            $this->formats = new Crm_formats();
+        }
+        return $this->formats;
+    }
+
     private function clean($row, $table)
     {
         $out = array();
@@ -164,7 +175,7 @@ class Crm_lead_model extends CI_Model
             $id = (int) $this->db->insert_id();
             if ($kind !== 'existing') {
                 $table = $this->detail_table($type);
-                $this->db->insert($table, array('lead_id' => $id) + $this->clean($details, $table));
+                $this->db->insert($table, array('lead_id' => $id) + $this->formats()->details($type, $this->clean($details, $table)));
             }
             $this->record_event($id, 'created', $actor_id, null, 'draft');
             $this->refresh_completeness($id);
@@ -199,7 +210,7 @@ class Crm_lead_model extends CI_Model
         if ($lead->applicant_kind === 'existing') throw new Crm_rule_exception('An existing-customer lead has no details of its own.');
         $this->atomic(function () use ($lead, $details, $actor_id) {
             $table = $this->detail_table($lead->customer_type);
-            $data = $this->clean($details, $table);
+            $data = $this->formats()->details($lead->customer_type, $this->clean($details, $table));
             if ($this->db->where('lead_id', $lead->id)->count_all_results($table)) {
                 if ($data) $this->db->where('lead_id', $lead->id)->update($table, $data);
             } else {
@@ -283,7 +294,7 @@ class Crm_lead_model extends CI_Model
             foreach ($rows as $row) {
                 $row = (array) $row;
                 $sid = isset($row['id']) && $row['id'] !== '' && $row['id'] !== null ? (int) $row['id'] : 0;
-                $data = $this->clean($row, $table);
+                $data = $this->formats()->shareholder($this->clean($row, $table));
                 if ($sid) {
                     if (!isset($current[$sid]) || isset($kept[$sid])) throw new Crm_rule_exception('The shareholder does not belong to this lead.');
                     if ($data) $this->db->where('id', $sid)->where('lead_id', (int) $lead->id)->update($table, $data);
@@ -376,6 +387,16 @@ class Crm_lead_model extends CI_Model
             foreach ($required[$lead->customer_type] as $key => $label) {
                 $total++;
                 if (!$this->satisfied($key, $lead, $details)) $missing[$key] = $label;
+            }
+            // As the admin's corporate form: every shareholder row carries all of the admin's required details.
+            if ($lead->customer_type === 'business') {
+                $total++;
+                $need = (array) $this->config->item('crm_shareholder_required');
+                foreach ($lead->shareholders as $h) {
+                    foreach (array_keys($need) as $k) {
+                        if (!isset($h->$k) || trim((string) $h->$k) === '') { $missing['shareholder_details'] = 'Shareholder details (' . implode(', ', $need) . ')'; break 2; }
+                    }
+                }
             }
             // As the admin's customer form: the ID's expiry date is required for any ID type but a national ID card.
             $id_type = isset($details->IDType) ? trim((string) $details->IDType) : '';
