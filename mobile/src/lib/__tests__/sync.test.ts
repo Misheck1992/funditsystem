@@ -209,3 +209,104 @@ it("a 401 stops the run without touching the queue", async () => {
   expect(await syncNow()).toBe("signed-out");
   expect(await waitingCount()).toBe(1);
 });
+
+// --- Final review fixes -------------------------------------------------------
+
+const formField = (form: any, name: string) => {
+  const parts: [string, any][] = form._parts ?? [...form.entries()];
+  return parts.find(([k]) => k === name)?.[1];
+};
+
+it("an edit saved while the same step is being sent is kept and sent after it", async () => {
+  const { saveLeadDraft: save } = require("../store");
+  const ref = await createLead("individual", { Firstname: "Ann" });
+  let editedDuringCreate = false;
+  let editedDuringDetails = false;
+  const sentDetails: any[] = [];
+  post.mockImplementation(async (path: string, body: any) => {
+    if (path === "lead_create") {
+      if (!editedDuringCreate) {
+        editedDuringCreate = true;
+        await save(ref, { details: { Firstname: "Ann", Middlename: "M" } }, "details");
+      }
+      return { lead: serverLead(5, ref, "t1", { details: body.details }) };
+    }
+    sentDetails.push(body.details);
+    if (!editedDuringDetails) {
+      editedDuringDetails = true;
+      await save(ref, { details: { Firstname: "Ann", Middlename: "M", Lastname: "Banda" } }, "details");
+    }
+    return { lead: serverLead(5, ref, `t${sentDetails.length + 1}`, { details: body.details }) };
+  });
+  await syncNow();
+  // The edit made during lead_create went as lead_details; the one made during that went next.
+  expect(sentDetails).toEqual([
+    { Firstname: "Ann", Middlename: "M" },
+    { Firstname: "Ann", Middlename: "M", Lastname: "Banda" },
+  ]);
+  expect((await getLead(ref))?.data.details).toEqual({ Firstname: "Ann", Middlename: "M", Lastname: "Banda" });
+  expect(await waitingCount()).toBe(0);
+});
+
+it("a shareholder's ID file goes with that shareholder's server id, even after rows are removed", async () => {
+  const ref = await createLead("business", { EntityName: "Banda Farms" });
+  const holders = [
+    { id: 10, first_name: "A", gender: "female" },
+    { id: 11, first_name: "B", gender: "male" },
+  ];
+  post.mockResolvedValueOnce({ lead: serverLead(5, ref, "t1", { customer_type: "business", shareholders: holders }) });
+  await syncNow();
+  await addDocument(ref, { doc_type: "id_file", uri: "file:///doc/field-docs/a.jpg", bytes: 1000, shareholder_id: 10 });
+  await saveLeadDraft(ref, { shareholders: [holders[1]] }, "shareholders");
+  upload.mockResolvedValue({ lead: serverLead(5, ref, "t2", { customer_type: "business", shareholders: holders }) });
+  post.mockResolvedValue({ lead: serverLead(5, ref, "t3", { customer_type: "business", shareholders: [holders[1]] }) });
+  await syncNow();
+  expect(formField(upload.mock.calls[0][1], "shareholder_id")).toBe("10");
+});
+
+it("shareholder ID files that come down keep their shareholder, so they are not counted as the lead's own", async () => {
+  const { storeServerLead } = require("../sync");
+  const d = await db();
+  await storeServerLead(d, serverLead(7, "srv-ref", "t1", {
+    customer_type: "business",
+    documents: [{ id: 3, client_ref: null, doc_type: "id_file", application_id: null, shareholder_id: 12, file_name: "x.jpg" }],
+  }));
+  const docs = await d.getAllAsync<any>("SELECT shareholder_id FROM documents");
+  expect(docs).toEqual([{ shareholder_id: 12 }]);
+});
+
+it("a repeat loan the server folds into an open lead moves its application there and leaves nothing stuck", async () => {
+  const { startRepeatLoan, saveApplication, getApplication } = require("../store");
+  const { ref } = await startRepeatLoan({ id: 9, type: "individual", name: "Mary" });
+  const appRef = await saveApplication(ref, null, { amount: "1000" });
+  post.mockImplementation(async (path: string, body: any) => {
+    const mary = { type: "individual", id: 9, name: "Mary" };
+    if (path === "repeat_loan") return { lead: serverLead(20, "other-tablet-ref", "t1", { applicant_kind: "existing", status: "sent_back", existing_customer: mary }) };
+    return {
+      lead: serverLead(20, "other-tablet-ref", "t2", {
+        applicant_kind: "existing",
+        status: "sent_back",
+        existing_customer: mary,
+        applications: [{ id: 30, client_ref: body.client_ref, status: "draft", updated_at: "t2", amount: "1000" }],
+      }),
+    };
+  });
+  await syncNow();
+  expect(post.mock.calls.map((c: any[]) => c[0])).toEqual(["repeat_loan", "application_save/20"]);
+  expect(await waitingCount()).toBe(0);
+  expect(await getLead(ref)).toBeNull();
+  expect((await getApplication(appRef))?.lead_ref).toBe("other-tablet-ref");
+  // Choosing the same customer again opens that lead instead of starting another.
+  expect(await startRepeatLoan({ id: 9, type: "individual", name: "Mary" })).toEqual({ ref: "other-tablet-ref", existing: true });
+});
+
+it("a lead the server never accepted can be discarded, so sign-out is not blocked for good", async () => {
+  const { startRepeatLoan, discardLead } = require("../store");
+  const { ref } = await startRepeatLoan({ id: 11, type: "individual", name: "Joe" });
+  post.mockRejectedValueOnce(new ApiError(422, "rule", "This customer already has a loan under review."));
+  await syncNow();
+  expect((await getLead(ref))?.parked_error).toMatch(/under review/);
+  await discardLead(ref);
+  expect(await getLead(ref)).toBeNull();
+  expect(await waitingCount()).toBe(0);
+});

@@ -190,8 +190,9 @@ class Field_api extends CI_Controller
     {
         $this->run('post', true, function () use ($id) {
             $lead = $this->visible($id);
-            // A resend after a lost reply finds the lead already submitted: report it as done.
-            if ($lead->status !== 'submitted') $this->Crm_workflow_model->submit($id, $this->officer_id(), 'officer');
+            // A resend after a lost reply may find the lead already submitted, or even decided
+            // (approved/rejected): report it as it is, so the tablet's queue does not stick on it.
+            if (in_array($lead->status, array('draft', 'sent_back'), true)) $this->Crm_workflow_model->submit($id, $this->officer_id(), 'officer');
             return array('lead' => $this->lead_json($id));
         });
     }

@@ -82,7 +82,7 @@ const MIGRATIONS = [
     client_ref        TEXT PRIMARY KEY NOT NULL,
     lead_ref          TEXT NOT NULL,
     application_ref   TEXT,
-    shareholder_index INTEGER,
+    shareholder_id    INTEGER,                  -- the shareholder's server id, for their ID file
     doc_type          TEXT NOT NULL,
     uri               TEXT,                     -- the photo on the tablet, until the server has it
     bytes             INTEGER,

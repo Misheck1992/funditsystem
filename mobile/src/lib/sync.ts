@@ -14,7 +14,7 @@ import { api, ApiError, getToken, OfflineError } from "./api";
 import { db, getMeta, nowIso, setMeta, type Db } from "./db";
 import { changed } from "./events";
 import { backoff, nextSendable, type QueueItem, type QueueKind } from "./queue";
-import { getApplication, getDocument, getLead, type LeadData } from "./store";
+import { getApplication, getDocument, getLead, NOT_AVAILABLE, setSending, type LeadData } from "./store";
 
 export type SyncOutcome = "done" | "offline" | "signed-out" | "busy" | "error";
 
@@ -76,7 +76,12 @@ async function sendQueue(): Promise<SyncOutcome> {
     const item = nextSendable(items, blocked, Date.now());
     if (!item) return "done";
     try {
-      await send(d, item);
+      setSending(item.id);
+      try {
+        await send(d, item);
+      } finally {
+        setSending(null);
+      }
       await d.runAsync("DELETE FROM queue WHERE id = ?", item.id);
     } catch (err) {
       if (err instanceof OfflineError) return "offline";
@@ -86,7 +91,7 @@ async function sendQueue(): Promise<SyncOutcome> {
         const server = (err.details as any)?.server ?? null;
         await d.runAsync("UPDATE leads SET conflict = 1, server_data = ? WHERE client_ref = ?", JSON.stringify(server), item.lead_ref);
       } else if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
-        const message = err.status === 404 ? "This lead is no longer available to you." : err.message;
+        const message = err.status === 404 ? NOT_AVAILABLE : err.message;
         await d.runAsync("UPDATE leads SET parked_error = ? WHERE client_ref = ?", message, item.lead_ref);
         await d.runAsync("UPDATE queue SET last_error = ? WHERE id = ?", message, item.id);
       } else {
@@ -143,6 +148,23 @@ async function send(d: Db, item: QueueItem): Promise<void> {
         customer_type: data.customer_type,
         customer_id: need(data.existing_customer).id,
       });
+      if (reply?.lead && reply.lead.client_ref !== lead.client_ref) {
+        // The customer already had an open lead (made earlier, maybe on another tablet): the
+        // server returned that one. Everything made here for the loan moves to it.
+        await storeServerLead(d, reply.lead, { ownReply: true, sentItemId: item.id });
+        const target = await d.getFirstAsync<{ client_ref: string }>(
+          "SELECT client_ref FROM leads WHERE server_id = ? AND client_ref <> ?",
+          reply.lead.id,
+          lead.client_ref
+        );
+        if (target) {
+          for (const table of ["applications", "documents", "queue"]) {
+            await d.runAsync(`UPDATE ${table} SET lead_ref = ? WHERE lead_ref = ?`, target.client_ref, lead.client_ref);
+          }
+          await d.runAsync("DELETE FROM leads WHERE client_ref = ?", lead.client_ref);
+          return;
+        }
+      }
       break;
     case "lead_details":
     case "lead_shareholders":
@@ -191,7 +213,7 @@ async function send(d: Db, item: QueueItem): Promise<void> {
       form.append("doc_type", doc.doc_type);
       form.append("client_ref", doc.client_ref);
       if (doc.application_ref) form.append("application_id", String(need((await getApplication(doc.application_ref))?.server_id)));
-      if (doc.shareholder_index !== null) form.append("shareholder_id", String(need(data.shareholders[doc.shareholder_index]?.id)));
+      if (doc.shareholder_id !== null) form.append("shareholder_id", String(doc.shareholder_id));
       reply = await api.upload(`document_upload/${need(sid)}`, form);
       // The server has it: the photo leaves the tablet.
       try {
@@ -308,11 +330,13 @@ export async function storeServerLead(d: Db, server: any, opts: { ownReply: bool
     const dref = found?.client_ref ?? sd.client_ref ?? `srv-doc-${sd.id}`;
     keptDocs.add(dref);
     await d.runAsync(
-      `INSERT INTO documents (client_ref, lead_ref, application_ref, doc_type, server_id, file_name) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(client_ref) DO UPDATE SET server_id = excluded.server_id, file_name = excluded.file_name, doc_type = excluded.doc_type`,
+      `INSERT INTO documents (client_ref, lead_ref, application_ref, shareholder_id, doc_type, server_id, file_name) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(client_ref) DO UPDATE SET server_id = excluded.server_id, file_name = excluded.file_name, doc_type = excluded.doc_type,
+         shareholder_id = excluded.shareholder_id`,
       dref,
       ref,
       sd.application_id ? appRefById.get(sd.application_id) ?? null : null,
+      sd.shareholder_id ?? null,
       sd.doc_type,
       sd.id,
       sd.file_name ?? null

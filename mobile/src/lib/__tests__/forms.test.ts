@@ -63,8 +63,8 @@ it("missingItems reports a document until it exists, as the server counts it", (
   const data = { details, branch_id: 1 };
   expect(Object.keys(missingItems("individual", data, [], 0, REQUIRED))).toEqual(["doc:id_front", "doc:photograph"]);
   // A shareholder's file does not count for the lead, as on the server.
-  expect(missingItems("individual", data, [{ doc_type: "id_front", shareholder_index: 0 }], 0, REQUIRED)["doc:id_front"]).toBe("ID document (front)");
-  expect(Object.keys(missingItems("individual", data, [{ doc_type: "id_front", shareholder_index: null }, { doc_type: "photograph", shareholder_index: null }], 0, REQUIRED))).toEqual([]);
+  expect(missingItems("individual", data, [{ doc_type: "id_front", shareholder_id: 10 }], 0, REQUIRED)["doc:id_front"]).toBe("ID document (front)");
+  expect(Object.keys(missingItems("individual", data, [{ doc_type: "id_front", shareholder_id: null }, { doc_type: "photograph", shareholder_id: null }], 0, REQUIRED))).toEqual([]);
   expect(missingItems("individual", { details: { ...details, City: "  " }, branch_id: null }, [], 0, REQUIRED)).toMatchObject({ City: "City", branch_id: "Branch" });
   expect(missingItems("business", { details: {}, branch_id: 1 }, [], 0, REQUIRED)["shareholders:1"]).toBe("At least one shareholder");
   expect(missingItems("business", { details: {}, branch_id: 1 }, [], 1, REQUIRED)["shareholders:1"]).toBeUndefined();

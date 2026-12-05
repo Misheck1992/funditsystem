@@ -86,7 +86,7 @@ export function searchCustomers(customers: Customer[], query: string): Customer[
  */
 export function missingForSubmit(
   lead: { data: { customer_type: string; applicant_kind: string; details: Record<string, any>; branch_id: number | null; shareholders: unknown[] } },
-  docs: { doc_type: string; shareholder_index: number | null }[],
+  docs: { doc_type: string; shareholder_id: number | null }[],
   apps: { status: string | null; data: Record<string, any> }[],
   required: Record<string, Record<string, string>>
 ): Record<string, string> {

@@ -148,7 +148,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
                   ))}
                   {step.docs === "shareholders" ? (
                     row.id ? (
-                      <DocumentCapture leadRef={lead.client_ref} docType="id_file" docs={docs} maxKb={maxKb} shareholderIndex={i} disabled={!editable} />
+                      <DocumentCapture leadRef={lead.client_ref} docType="id_file" docs={docs} maxKb={maxKb} shareholderId={Number(row.id)} disabled={!editable} />
                     ) : (
                       <Text variant="caption" color={colors.slate}>
                         Save this shareholder (go to the next step) to attach their ID file.

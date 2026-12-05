@@ -253,7 +253,7 @@ export function optionsFor(field: FieldSpec, lookups: Lookups): { slug: string; 
 export function missingItems(
   type: string,
   data: { details: Record<string, any>; branch_id: number | null },
-  docs: { doc_type: string; shareholder_index: number | null }[],
+  docs: { doc_type: string; shareholder_id: number | null }[],
   shareholders: number,
   required: Record<string, Record<string, string>>
 ): Record<string, string> {
@@ -261,7 +261,7 @@ export function missingItems(
   for (const [key, label] of Object.entries(required[type] ?? {})) {
     let ok: boolean;
     if (key === "branch_id") ok = !!data.branch_id;
-    else if (key.startsWith("doc:")) ok = docs.some((d) => d.doc_type === key.slice(4) && d.shareholder_index === null);
+    else if (key.startsWith("doc:")) ok = docs.some((d) => d.doc_type === key.slice(4) && d.shareholder_id === null);
     else if (key.startsWith("shareholders:")) ok = shareholders >= Number(key.slice(13));
     else ok = String(data.details[key] ?? "").trim() !== "";
     if (!ok) missing[key] = label;

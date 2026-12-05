@@ -188,6 +188,8 @@ $l=array_values(array_filter($p['leads'],function($l) use($id){return $l['id']==
 check_sales($l['status']==='approved'&&$p['dashboard']['approved_month']===1,'The officer sees the approval and it counts');
 list($s,$p)=api('lead_details',array($id),$t7,array('base_updated_at'=>$l['updated_at'],'details'=>array('City'=>'Ndola')));
 check_sales($s===422,'An approved lead cannot be edited');
+list($s,$p)=api('lead_submit',array($id),$t7);
+check_sales($s===200&&$p['lead']['status']==='approved','A submit resent after approval returns the lead as it is (nothing left stuck on the tablet)');
 
 // Repeat loans
 list($s,$p)=api('repeat_loan',array(),$t7,array('client_ref'=>'rl1','customer_type'=>'individual','customer_id'=>1));

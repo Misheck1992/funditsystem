@@ -20,8 +20,14 @@ export default function RepeatLoan() {
     if (busy) return;
     setBusy(true);
     try {
-      const ref = await startRepeatLoan({ id: c.id, type: c.type, name: c.name });
-      router.replace({ pathname: "/lead/[ref]/application", params: { ref, app: "" } });
+      const { ref, existing } = await startRepeatLoan({ id: c.id, type: c.type, name: c.name });
+      if (existing) {
+        // An open loan for this customer is already on the tablet: carry on with that one.
+        toast(`${c.name} already has an open loan here. Opening it.`);
+        router.replace({ pathname: "/lead/[ref]", params: { ref } });
+      } else {
+        router.replace({ pathname: "/lead/[ref]/application", params: { ref, app: "" } });
+      }
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not start the loan.", "failure");
       setBusy(false);

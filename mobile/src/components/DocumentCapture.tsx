@@ -21,7 +21,7 @@ export function DocumentCapture({
   docs,
   maxKb,
   applicationRef = null,
-  shareholderIndex = null,
+  shareholderId = null,
   required,
   disabled,
 }: {
@@ -30,21 +30,22 @@ export function DocumentCapture({
   docs: LocalDocument[];
   maxKb: number;
   applicationRef?: string | null;
-  shareholderIndex?: number | null;
+  /** The shareholder's server id, for their ID file. */
+  shareholderId?: number | null;
   required?: boolean;
   disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [signing, setSigning] = useState(false);
   const mine = docs.filter(
-    (d) => d.doc_type === docType && (d.application_ref ?? null) === applicationRef && (d.shareholder_index ?? null) === shareholderIndex
+    (d) => d.doc_type === docType && (d.application_ref ?? null) === applicationRef && (d.shareholder_id ?? null) === shareholderId
   );
 
   const save = async (stored: () => Promise<{ uri: string; bytes: number }>) => {
     setBusy(true);
     try {
       const file = await stored();
-      await addDocument(leadRef, { doc_type: docType, uri: file.uri, bytes: file.bytes, application_ref: applicationRef, shareholder_index: shareholderIndex });
+      await addDocument(leadRef, { doc_type: docType, uri: file.uri, bytes: file.bytes, application_ref: applicationRef, shareholder_id: shareholderId });
       toast(`${DOC_LABELS[docType] ?? docType} added`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "The document could not be saved.", "failure");

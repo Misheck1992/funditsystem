@@ -9,7 +9,7 @@ import { toast } from "@/components/Toast";
 import { Banner, Button, StatusChip, Text, when } from "@/components/ui";
 import { useStore } from "@/lib/events";
 import { db } from "@/lib/db";
-import { applicationsOf, getLead, leadName } from "@/lib/store";
+import { applicationsOf, discardable, discardLead, getLead, leadName } from "@/lib/store";
 import { resolveConflict } from "@/lib/sync";
 import { colors, space } from "@/theme";
 
@@ -73,7 +73,22 @@ export default function LeadDetail() {
             <Banner tone="red" icon="undo-variant" title="Sent back by the reviewer" body={lead.comment} />
           ) : null}
           {lead.parked_error ? (
-            <Banner tone="red" icon="alert-circle-outline" title="The server refused a change" body={`${lead.parked_error} Fix it and the lead is sent again.`} />
+            <Banner tone="red" icon="alert-circle-outline" title="The server refused a change" body={`${lead.parked_error} Fix it and the lead is sent again.`}>
+              {discardable(lead) ? (
+                <View style={{ paddingTop: space.sm }}>
+                  <Button
+                    label="Discard this lead"
+                    tone="danger"
+                    icon="delete-outline"
+                    onPress={async () => {
+                      await discardLead(lead.client_ref);
+                      toast("Lead discarded");
+                      router.back();
+                    }}
+                  />
+                </View>
+              ) : null}
+            </Banner>
           ) : null}
           {lead.conflict ? (
             <Banner

@@ -4,6 +4,7 @@
  * the store when it goes, so several edits to one step go as one request.
  */
 import * as Crypto from "expo-crypto";
+import { File } from "expo-file-system";
 import { db, nowIso, type Db } from "./db";
 import { changed } from "./events";
 import type { QueueKind } from "./queue";
@@ -54,7 +55,8 @@ export interface LocalDocument {
   client_ref: string;
   lead_ref: string;
   application_ref: string | null;
-  shareholder_index: number | null;
+  /** The shareholder's server id, for a shareholder's ID file. */
+  shareholder_id: number | null;
   doc_type: string;
   uri: string | null;
   bytes: number | null;
@@ -121,17 +123,32 @@ export async function documentsOf(leadRef: string): Promise<LocalDocument[]> {
   return (await db()).getAllAsync<LocalDocument>("SELECT * FROM documents WHERE lead_ref = ? ORDER BY rowid", leadRef);
 }
 
+/**
+ * The queue item being sent right now. It read its data before the request went,
+ * so a later edit must not count on it: the edit gets an item of its own.
+ */
+let sendingItem: number | null = null;
+export const setSending = (id: number | null) => {
+  sendingItem = id;
+};
+
 /** Queues kind for the lead, unless the same item is already waiting (it will read the latest data). */
 export async function enqueue(d: Db, kind: QueueKind, leadRef: string, itemRef: string | null = null, coalesce = true) {
   if (coalesce) {
-    const existing = await d.getFirstAsync("SELECT id FROM queue WHERE kind = ? AND lead_ref = ? AND item_ref IS ?", kind, leadRef, itemRef);
+    const existing = await d.getFirstAsync(
+      "SELECT id FROM queue WHERE kind = ? AND lead_ref = ? AND item_ref IS ? AND id IS NOT ?",
+      kind,
+      leadRef,
+      itemRef,
+      sendingItem
+    );
     if (existing) return;
   }
   await d.runAsync("INSERT INTO queue (kind, lead_ref, item_ref) VALUES (?, ?, ?)", kind, leadRef, itemRef);
 }
 
 const pending = async (d: Db, leadRef: string, kind: QueueKind) =>
-  !!(await d.getFirstAsync("SELECT id FROM queue WHERE lead_ref = ? AND kind = ?", leadRef, kind));
+  !!(await d.getFirstAsync("SELECT id FROM queue WHERE lead_ref = ? AND kind = ? AND id IS NOT ?", leadRef, kind, sendingItem));
 
 /**
  * The officer changed the lead: a refusal it was parked on may now pass, so try its items again.
@@ -209,17 +226,17 @@ export async function deleteApplication(appRef: string): Promise<void> {
 /** A photo or file already in the tablet's documents folder (Task 8 compresses and places it). */
 export async function addDocument(
   leadRef: string,
-  doc: { doc_type: string; uri: string; bytes: number; application_ref?: string | null; shareholder_index?: number | null }
+  doc: { doc_type: string; uri: string; bytes: number; application_ref?: string | null; shareholder_id?: number | null }
 ): Promise<string> {
   const d = await db();
   const ref = newRef();
   await d.withTransactionAsync(async () => {
     await d.runAsync(
-      "INSERT INTO documents (client_ref, lead_ref, application_ref, shareholder_index, doc_type, uri, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO documents (client_ref, lead_ref, application_ref, shareholder_id, doc_type, uri, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)",
       ref,
       leadRef,
       doc.application_ref ?? null,
-      doc.shareholder_index ?? null,
+      doc.shareholder_id ?? null,
       doc.doc_type,
       doc.uri,
       doc.bytes
@@ -241,9 +258,18 @@ export async function submitLead(ref: string): Promise<void> {
   changed();
 }
 
-/** A repeat loan for one of the officer's own customers. */
-export async function startRepeatLoan(customer: { id: number; type: string; name: string }): Promise<string> {
+/**
+ * A repeat loan for one of the officer's own customers. If the tablet already
+ * holds an open repeat loan for that customer, that lead is opened instead
+ * (the server would fold a second one into it anyway).
+ */
+export async function startRepeatLoan(customer: { id: number; type: string; name: string }): Promise<{ ref: string; existing: boolean }> {
   const d = await db();
+  const open = await d.getAllAsync<any>("SELECT * FROM leads WHERE status IN ('draft', 'sent_back')");
+  const same = open
+    .map(leadRow)
+    .find((l) => l && l.data.applicant_kind === "existing" && l.data.existing_customer?.id === customer.id && l.data.existing_customer?.type === customer.type);
+  if (same) return { ref: same.client_ref, existing: true };
   const ref = newRef();
   const customer_type: CustomerType = customer.type === "business" ? "business" : "individual";
   await d.withTransactionAsync(async () => {
@@ -255,7 +281,31 @@ export async function startRepeatLoan(customer: { id: number; type: string; name
     await enqueue(d, "repeat_loan", ref);
   });
   changed();
-  return ref;
+  return { ref, existing: false };
+}
+
+/** A lead the officer may throw away: the server never took it, or no longer lets them have it. */
+export const discardable = (lead: Pick<LocalLead, "server_id" | "parked_error">) => !!lead.parked_error && (lead.server_id === null || lead.parked_error === NOT_AVAILABLE);
+
+export const NOT_AVAILABLE = "This lead is no longer available to you.";
+
+/** Removes a refused lead and everything waiting for it, so it cannot block sign-out for good. */
+export async function discardLead(ref: string): Promise<void> {
+  const d = await db();
+  const lead = await getLead(ref);
+  if (!lead || !discardable(lead)) return;
+  for (const doc of await documentsOf(ref)) {
+    try {
+      if (doc.uri) new File(doc.uri).delete();
+    } catch {
+      /* already gone */
+    }
+  }
+  await d.withTransactionAsync(async () => {
+    for (const table of ["queue", "applications", "documents"]) await d.runAsync(`DELETE FROM ${table} WHERE lead_ref = ?`, ref);
+    await d.runAsync("DELETE FROM leads WHERE client_ref = ?", ref);
+  });
+  changed();
 }
 
 export type LeadState = "draft" | "waiting" | "sent_back" | "submitted" | "approved" | "rejected";

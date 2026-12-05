@@ -23,6 +23,15 @@ async function keep(source: File, ext: string): Promise<{ uri: string; bytes: nu
   return { uri: target.uri, bytes: target.size };
 }
 
+/** The camera's original or the picker's copy sits in the cache: it goes once the kept copy exists. */
+function discard(uri: string) {
+  try {
+    new File(uri).delete();
+  } catch {
+    /* already gone, or not ours to delete */
+  }
+}
+
 /** A camera or gallery image: resized and compressed until it is under maxKb. */
 export async function storeImage(uri: string, width: number | undefined, maxKb: number): Promise<{ uri: string; bytes: number }> {
   for (const t of COMPRESS_TRIES) {
@@ -34,6 +43,7 @@ export async function storeImage(uri: string, width: number | undefined, maxKb: 
     if (file.size <= maxKb * 1024) {
       const kept = await keep(file, "jpg");
       file.delete();
+      discard(uri);
       return kept;
     }
     file.delete();
@@ -45,7 +55,9 @@ export async function storeImage(uri: string, width: number | undefined, maxKb: 
 export async function storeFile(uri: string, mime: string, maxKb: number): Promise<{ uri: string; bytes: number }> {
   const file = new File(uri);
   if (file.size > maxKb * 1024) throw new TooLarge(`The file is larger than ${maxKb} KB.`);
-  return keep(file, mime === "application/pdf" ? "pdf" : "png");
+  const kept = await keep(file, mime === "application/pdf" ? "pdf" : "png");
+  discard(uri);
+  return kept;
 }
 
 /** The signature pad's drawing (base64 PNG). */

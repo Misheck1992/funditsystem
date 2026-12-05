@@ -6,7 +6,9 @@
  * Signing out, or an administrator signing the tablet out remotely, wipes
  * everything the officer left on it.
  */
+import { Directory, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
+import { AppState } from "react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, clearToken, getToken, request, setOnRevoked, setToken } from "./api";
 import { getMeta, setMeta, wipeDatabase } from "./db";
@@ -39,7 +41,11 @@ export async function storedOfficer(): Promise<Officer | null> {
   }
 }
 
-/** Online sign-in. Refused, and the new token handed straight back, if the tablet holds another officer's work. */
+/**
+ * Online sign-in. If the tablet still holds another officer's unsent work, it is
+ * refused and the new token handed straight back. With nothing waiting, the
+ * previous officer's copy is wiped and the new officer takes the tablet.
+ */
 export async function signInTablet(username: string, password: string): Promise<Officer> {
   const reply = await request<SignInReply>(
     "POST",
@@ -48,7 +54,9 @@ export async function signInTablet(username: string, password: string): Promise<
     { auth: false }
   );
   const previous = await storedOfficer();
-  if (previous && previous.id !== reply.officer.id) {
+  if (previous && previous.id !== reply.officer.id && (await waitingCount()) === 0) {
+    await wipeAll();
+  } else if (previous && previous.id !== reply.officer.id) {
     try {
       await request("POST", "sign_out", undefined, { token: reply.token });
     } catch {
@@ -73,6 +81,12 @@ export async function wipeAll(): Promise<void> {
   } catch {
     /* nothing stored yet */
   }
+  // Camera originals and picked files the system left in the app's cache.
+  try {
+    for (const item of new Directory(Paths.cache).list()) item.delete();
+  } catch {
+    /* empty or unavailable */
+  }
   await clearToken();
   await clearPin();
   await SecureStore.deleteItemAsync(OFFICER_KEY);
@@ -89,6 +103,11 @@ export async function signOutTablet(): Promise<"ok" | "queue-not-empty"> {
   await wipeAll();
   return "ok";
 }
+
+/** How long the app may sit in the background before the PIN is asked again. */
+export const LOCK_AFTER_MS = 5 * 60 * 1000;
+
+export const lockOnReturn = (backgroundAt: number | null, now: number) => backgroundAt !== null && now - backgroundAt >= LOCK_AFTER_MS;
 
 export interface AuthState {
   ready: boolean;
@@ -151,6 +170,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       live = false;
     };
   }, [apply]);
+
+  useEffect(() => {
+    // Back from the background after a while: whoever holds the tablet needs the PIN.
+    let backgroundAt: number | null = null;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        if (lockOnReturn(backgroundAt, Date.now())) setLocked(true);
+        backgroundAt = null;
+      } else if (backgroundAt === null) {
+        backgroundAt = Date.now();
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     setOnRevoked(async () => {

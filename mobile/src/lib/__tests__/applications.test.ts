@@ -48,7 +48,7 @@ describe("missingForSubmit mirrors the server's completeness", () => {
   const lead = (kind: "new" | "existing", details: object = { Firstname: "Ann" }) => ({
     data: { customer_type: "individual", applicant_kind: kind, details, branch_id: 1, shareholders: [] },
   });
-  const photo = [{ doc_type: "photograph", shareholder_index: null }];
+  const photo = [{ doc_type: "photograph", shareholder_id: null }];
   const app = (data: object, status = "draft") => ({ status, data });
 
   it("needs no application for a new customer, but checks every open one when there is one", () => {
