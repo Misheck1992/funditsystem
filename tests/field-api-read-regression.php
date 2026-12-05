@@ -74,6 +74,7 @@ check_sales($s===200&&$p['leads']===array(),'Nothing changed: nothing comes down
 $db->query("UPDATE crm_leads SET updated_at='".date('Y-m-d H:i:s',time()+5)."' WHERE id=$mine");
 list($s,$p)=api('refresh',array(),$t7,array(),'get',array('since'=>$since));
 check_sales(array_column($p['leads'],'id')===array($mine),'A changed lead comes down');
+check_sales(isset($p['lookups']['loan_products'],$p['lookups']['branches'],$p['lookups']['required']),'Refresh brings the current lookups (loan products, branches, rules)');
 $db->query("UPDATE crm_leads SET status='deleted',deleted_at='".date('Y-m-d H:i:s',time()+5)."' WHERE id=$d");
 list($s,$p)=api('refresh',array(),$t7,array(),'get',array('since'=>$since));
 $del=array_values(array_filter($p['leads'],function($l) use($d){return $l['id']===$d;}));

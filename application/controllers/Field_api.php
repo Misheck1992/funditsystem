@@ -67,6 +67,8 @@ class Field_api extends CI_Controller
                 'leads' => $this->Field_sync_model->leads((string) $this->input->get('since')),
                 'customers' => $this->Field_sync_model->customers(),
                 'dashboard' => $this->Field_sync_model->dashboard(),
+                // Every sync brings the current lists, so a new loan product or branch reaches signed-in tablets.
+                'lookups' => $this->Field_sync_model->lookups(),
             );
         });
     }
