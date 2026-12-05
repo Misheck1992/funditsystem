@@ -49,10 +49,15 @@ class Crm_lead_model extends CI_Model
     // loaded lazily here because it loads this model in its constructor (avoids a load cycle).
     public function record_event($lead_id, $action, $actor_id, $from = null, $to = null, $comment = null, $application_id = null)
     {
-        $lead = $this->db->select('source')->where('id', (int) $lead_id)->get('crm_leads')->row();
-        $types = array('website' => 'website', 'field_app' => 'officer');
+        // A Field API request says who is acting (an officer on a tablet); otherwise derive it from the source.
+        $actor_type = $this->session->userdata('actor_type');
+        if (!in_array($actor_type, array('officer', 'website', 'staff'), true)) {
+            $lead = $this->db->select('source')->where('id', (int) $lead_id)->get('crm_leads')->row();
+            $types = array('website' => 'website', 'field_app' => 'officer');
+            $actor_type = $lead ? ($types[$lead->source] ?? 'staff') : 'staff';
+        }
         $this->load->model('Crm_workflow_model');
-        $this->Crm_workflow_model->record_event($lead_id, $action, $from, $to, $comment, $lead ? ($types[$lead->source] ?? 'staff') : 'staff', $actor_id, $application_id);
+        $this->Crm_workflow_model->record_event($lead_id, $action, $from, $to, $comment, $actor_type, $actor_id, $application_id);
     }
 
     public function next_reference($prefix)
