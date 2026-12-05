@@ -1,0 +1,79 @@
+{
+  "expo": {
+    "name": "Fundit Field",
+    "slug": "fundit-field",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/brand/fundit-logo.png",
+    "scheme": "funditfield",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.fundit.field",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.fundit.field",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/brand/fundit-logo.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#2E7315",
+          "image": "./assets/brand/fundit-logo.png",
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-background-task",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Fundit Field records where you met the customer during a loan visit."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Fundit Field photographs ID cards and documents during loan visits.",
+          "photosPermission": "Fundit Field attaches documents you choose to a loan application.",
+          "microphonePermission": false
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": false
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "reactCompiler": true
+    }
+  }
+}

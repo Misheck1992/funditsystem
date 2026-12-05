@@ -11,3 +11,10 @@ application/*.tar.gz
 .claude/settings.local.json
 ~$*
 **/~$*
+
+# Field app: generated or local-only
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+mobile/.expo/
+mobile/.env
