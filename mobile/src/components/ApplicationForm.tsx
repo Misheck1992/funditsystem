@@ -17,7 +17,7 @@ import { DocumentCapture } from "./DocumentCapture";
 import { DateField, ReadOnlyValue } from "./fields";
 import { journeyFor } from "@/lib/journey";
 import { openJourneyStep } from "@/lib/journeyNav";
-import { BottomBar, Card, Page, ScreenHeader } from "./Screen";
+import { BottomBar, Card, Page, ScreenHeader, KeyboardScreen } from "./Screen";
 import { toast } from "./Toast";
 import { Banner, Button, Field, Section, Select, Text } from "./ui";
 
@@ -106,7 +106,7 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardScreen>
       <ScreenHeader
         title="Loan application"
         subtitle={[`Step ${here.number} of ${journey.length}`, app?.data.reference].filter(Boolean).join(" · ")}
@@ -277,6 +277,6 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
           )}
         </View>
       </BottomBar>
-    </View>
+    </KeyboardScreen>
   );
 }

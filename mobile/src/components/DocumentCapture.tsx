@@ -11,6 +11,7 @@ import { storeFile, storeImage, storePng } from "@/lib/capture";
 import { DOC_LABELS } from "@/lib/forms";
 import { addDocument, type LocalDocument } from "@/lib/store";
 import { colors, radius, space } from "@/theme";
+import { DocumentThumbs } from "./DocumentPreview";
 import { SignaturePad } from "./SignaturePad";
 import { toast } from "./Toast";
 import { Button, Icon, Text } from "./ui";
@@ -88,6 +89,7 @@ export function DocumentCapture({
           {mine.length === 0 ? "None yet" : mine.map((d) => (d.server_id ? "Sent" : "Waiting to send")).join(", ")}
         </Text>
       </View>
+      <DocumentThumbs docs={mine} label={DOC_LABELS[docType] ?? docType} />
       {disabled ? null : docType === "signature" ? (
         <Button label="Sign on screen" icon="draw" tone="secondary" onPress={() => setSigning(true)} busy={busy} />
       ) : (

@@ -18,7 +18,7 @@ import { colors, radius, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
 import { FormField } from "./fields";
 import { LocationPrompt } from "./LocationPrompt";
-import { BottomBar, Card, Page } from "./Screen";
+import { BottomBar, Card, Page, KeyboardScreen } from "./Screen";
 import { toast } from "./Toast";
 import { Banner, Button, Icon, type IconName, Section, Text } from "./ui";
 import { WaveHeader } from "./Waves";
@@ -124,7 +124,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
   const rowsState = step.rows?.kind === "bank" ? ([bank, setBank] as const) : ([holders, setHolders] as const);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.skyWash }}>
+    <KeyboardScreen style={{ backgroundColor: colors.skyWash }}>
       <View style={{ backgroundColor: colors.primary, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, overflow: "hidden" }}>
         <WaveHeader
           title={lead.data.reference ?? "New registration"}
@@ -245,7 +245,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
           )}
         </View>
       </BottomBar>
-    </View>
+    </KeyboardScreen>
   );
 }
 

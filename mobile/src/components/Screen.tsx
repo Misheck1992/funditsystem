@@ -5,7 +5,7 @@
  */
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import { KeyboardAvoidingView, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, MAX_WIDTH, space, TOUCH } from "@/theme";
 import { ConnectionStrip } from "./ConnectionStrip";
@@ -164,5 +164,18 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
     >
       {children}
     </View>
+  );
+}
+
+/**
+ * A screen with text inputs. Android draws the app under the keyboard (edge to edge), so the
+ * screen must shrink itself when the keyboard opens; otherwise the keyboard covers the field
+ * being typed in and the buttons at the bottom.
+ */
+export function KeyboardScreen({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <KeyboardAvoidingView behavior="padding" style={[{ flex: 1 }, style]}>
+      {children}
+    </KeyboardAvoidingView>
   );
 }

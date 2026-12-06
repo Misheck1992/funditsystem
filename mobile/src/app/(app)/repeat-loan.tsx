@@ -2,7 +2,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
-import { Page, ScreenHeader } from "@/components/Screen";
+import { KeyboardScreen, Page, ScreenHeader } from "@/components/Screen";
 import { toast } from "@/components/Toast";
 import { Field, Icon, Text } from "@/components/ui";
 import { searchCustomers, type Customer } from "@/lib/applications";
@@ -35,7 +35,7 @@ export default function RepeatLoan() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <KeyboardScreen>
       <ScreenHeader title="Repeat loan" subtitle="Your customers" />
       <Page style={{ padding: space.lg, gap: space.md, flex: 1 }}>
         <Field label="Search" icon="magnify" value={query} onChangeText={setQuery} placeholder="Name, ID number or phone" autoCapitalize="none" />
@@ -77,6 +77,6 @@ export default function RepeatLoan() {
           }}
         />
       </Page>
-    </View>
+    </KeyboardScreen>
   );
 }
