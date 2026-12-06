@@ -174,6 +174,8 @@ CREATE TABLE IF NOT EXISTS crm_loan_applications (
   narration TEXT NULL,
   processing_fee DECIMAL(18,2) NULL,
   off_taker VARCHAR(150) NULL,
+  -- An off-taker registered with the loan: its own business lead, approved first; at approval off_taker takes its customer id.
+  off_taker_lead_id INT UNSIGNED NULL,
   crb_search VARCHAR(10) NULL,
   pacra_search VARCHAR(10) NULL,
   previous_facilities TEXT NULL,

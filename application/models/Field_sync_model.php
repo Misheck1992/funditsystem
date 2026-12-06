@@ -47,7 +47,14 @@ class Field_sync_model extends CI_Model
         foreach ($this->db->select('currency_id, currency_code')->order_by('currency_code')->get('currencies')->result() as $c) {
             $currencies[] = array('id' => (string) $c->currency_id, 'code' => $c->currency_code);
         }
+        // As the admin loan form: every approved off-taker, newest first, shown as "Name - Registration number".
+        $off_takers = array();
+        foreach ($this->db->select('id, EntityName, RegistrationNumber')->where('category', 'off_taker')->where('approval_status', 'Approved')
+            ->order_by('id', 'DESC')->get('corporate_customers')->result() as $o) {
+            $off_takers[] = array('id' => (int) $o->id, 'name' => $o->EntityName, 'registration_number' => $o->RegistrationNumber);
+        }
         return array(
+            'off_takers' => $off_takers,
             'branches' => $branches,
             'provinces' => Crm_leads::PROVINCES,
             'countries' => $countries,
@@ -161,6 +168,13 @@ class Field_sync_model extends CI_Model
             $a = (array) $app;
             unset($a['lead_id'], $a['converted_loan_id']);
             $a['id'] = (int) $a['id'];
+            // The off-taker being registered with this loan, by the tablet's own reference for that lead.
+            $a['off_taker_lead_ref'] = null;
+            if (!empty($a['off_taker_lead_id'])) {
+                $ot = $this->db->select('client_ref')->where('id', (int) $a['off_taker_lead_id'])->get('crm_leads')->row();
+                $a['off_taker_lead_ref'] = $ot ? $ot->client_ref : null;
+                $a['off_taker_lead_id'] = (int) $a['off_taker_lead_id'];
+            }
             $a['statements'] = array_map(function ($s) {
                 $s = (array) $s;
                 unset($s['application_id']);

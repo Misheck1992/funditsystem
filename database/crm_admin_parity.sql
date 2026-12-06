@@ -39,3 +39,11 @@ SET @crm_sql = (SELECT IF(COUNT(*)=1,
 PREPARE crm_stmt FROM @crm_sql;
 EXECUTE crm_stmt;
 DEALLOCATE PREPARE crm_stmt;
+
+-- 3. An off-taker registered together with the loan (its own business lead, linked to the application).
+SET @crm_sql = (SELECT IF(COUNT(*)=1 AND (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='crm_loan_applications' AND COLUMN_NAME='off_taker_lead_id')=0,
+  'ALTER TABLE crm_loan_applications ADD COLUMN off_taker_lead_id INT UNSIGNED NULL AFTER off_taker','DO 0')
+  FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='crm_loan_applications');
+PREPARE crm_stmt FROM @crm_sql;
+EXECUTE crm_stmt;
+DEALLOCATE PREPARE crm_stmt;

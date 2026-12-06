@@ -11,9 +11,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS, expiryApplies, fixWhere, listsMissing, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
 import { useListsRefresh } from "@/lib/useListsRefresh";
+import { isOffTakerRegistration } from "@/lib/applications";
 import { journeyFor } from "@/lib/journey";
 import { openJourneyStep } from "@/lib/journeyNav";
-import { applicationsOf, documentsOf, getLookups, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
+import { applicationsOf, documentsOf, getLookups, loanNamingOffTaker, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
 import { colors, radius, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
 import { FormField } from "./fields";
@@ -54,11 +55,14 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
   useListsRefresh(savedLookups !== undefined, listsMissing(steps, lookups));
   const docs = useStore(() => documentsOf(lead.client_ref), [lead.client_ref]) ?? [];
   const apps = useStore(() => applicationsOf(lead.client_ref), [lead.client_ref]) ?? [];
-  const journey = journeyFor(lead.data.customer_type, lead.data.applicant_kind);
+  const [details, setDetails] = useState<Record<string, string>>(() => ({ ...asRows([lead.data.details])[0] }));
+  // An off-taker's registration takes no loan: its last step leads to review.
+  const offTaker = isOffTakerRegistration({ customer_type: lead.data.customer_type, details });
+  const forLoan = useStore(() => loanNamingOffTaker(lead.client_ref), [lead.client_ref]);
+  const journey = journeyFor(lead.data.customer_type, lead.data.applicant_kind, offTaker);
   const required = lookups.required?.[lead.data.customer_type] ?? {};
   const maxKb = lookups.upload_max_kb ?? 5120;
 
-  const [details, setDetails] = useState<Record<string, string>>(() => ({ ...asRows([lead.data.details])[0] }));
   const [branch, setBranch] = useState(lead.data.branch_id ? String(lead.data.branch_id) : "");
   const [bank, setBank] = useState<Row[]>(() => asRows(lead.data.bank_details));
   const [holders, setHolders] = useState<Row[]>(() => asRows(lead.data.shareholders));
@@ -86,7 +90,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
     }
   }
 
-  async function go(to: number | "done" | "application") {
+  async function go(to: number | "done" | "application" | "review") {
     if (editable) {
       setSaving(true);
       try {
@@ -99,6 +103,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
       }
     }
     if (to === "done") router.replace({ pathname: "/lead/[ref]", params: { ref: lead.client_ref } });
+    else if (to === "review") router.replace({ pathname: "/lead/[ref]/review", params: { ref: lead.client_ref } });
     else if (to === "application") {
       const app = apps.find((a) => a.status !== "deleted");
       openJourneyStep(lead.client_ref, journey.find((s) => s.kind === "application")!, app?.client_ref ?? null);
@@ -143,6 +148,25 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
               <View style={{ paddingTop: space.sm }}>
                 <Button label="Show what to fix" icon="format-list-checks" tone="secondary" onPress={() => router.push({ pathname: "/lead/[ref]/review", params: { ref: lead.client_ref } })} />
               </View>
+            </Banner>
+          ) : null}
+          {offTaker ? (
+            <Banner
+              tone="green"
+              icon="handshake-outline"
+              title="Registering an off-taker"
+              body={`Shareholders and directors are optional, and no loan is needed. ${forLoan ? "Submit it with the loan that names it: the reviewer approves the off-taker first." : ""}`}
+            >
+              {forLoan ? (
+                <View style={{ paddingTop: space.sm }}>
+                  <Button
+                    label="Back to the loan application"
+                    icon="arrow-left"
+                    tone="secondary"
+                    onPress={() => router.push({ pathname: "/lead/[ref]/application", params: { ref: forLoan.lead_ref, app: forLoan.client_ref } })}
+                  />
+                </View>
+              ) : null}
             </Banner>
           ) : null}
           {index === 0 ? <VisitLocation lead={lead} ask={askLocation && editable} editable={editable} /> : null}
@@ -237,7 +261,9 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
             <Button label="Next" icon="arrow-right" onPress={() => go(index + 1)} busy={saving} style={{ flex: 1 }} />
           ) : (
             // The loan application is the next step of the same journey, not a separate screen to remember.
-            editable || apps.some((a) => a.status !== "deleted") ? (
+            offTaker ? (
+              <Button label="Next: Review" icon="arrow-right" onPress={() => go("review")} busy={saving} style={{ flex: 1 }} />
+            ) : editable || apps.some((a) => a.status !== "deleted") ? (
               <Button label="Next: Loan application" icon="arrow-right" onPress={() => go("application")} busy={saving} style={{ flex: 1 }} />
             ) : (
               <Button label="Close" icon="check" onPress={() => go("done")} style={{ flex: 1 }} />

@@ -221,6 +221,8 @@ export interface Lookups {
   /** A phone whose admin picker offers fewer codes (the next of kin's). */
   phone_field_codes?: Record<string, string[]>;
   shareholder_required?: Record<string, string>;
+  /** Every approved off-taker, as the admin loan form lists them. */
+  off_takers?: { id: number; name: string; registration_number: string | null }[];
   [key: string]: unknown;
 }
 
@@ -357,7 +359,8 @@ export function missingItems(
     let ok: boolean;
     if (key === "branch_id") ok = !!data.branch_id;
     else if (key.startsWith("doc:")) ok = docs.some((d) => d.doc_type === key.slice(4) && d.shareholder_id === null);
-    else if (key.startsWith("shareholders:")) ok = shareholders.length >= Number(key.slice(13));
+    // An off-taker needs no shareholder or director (Crm_lead_model::refresh_completeness).
+    else if (key.startsWith("shareholders:")) ok = data.details.category === "off_taker" || shareholders.length >= Number(key.slice(13));
     else ok = String(data.details[key] ?? "").trim() !== "";
     if (!ok) missing[key] = label;
   }

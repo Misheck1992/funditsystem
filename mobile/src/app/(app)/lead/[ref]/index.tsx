@@ -7,7 +7,7 @@ import { shownOf } from "@/components/LeadRow";
 import { Card, Page, ScreenHeader } from "@/components/Screen";
 import { toast } from "@/components/Toast";
 import { Banner, Button, Icon, StatusChip, Text, when } from "@/components/ui";
-import { missingForSubmit } from "@/lib/applications";
+import { isOffTakerRegistration, missingForSubmit } from "@/lib/applications";
 import { journeyProgress, resumeAt } from "@/lib/journey";
 import { openJourneyStep } from "@/lib/journeyNav";
 import { useStore } from "@/lib/events";
@@ -53,7 +53,8 @@ export default function LeadDetail() {
   const type = lead.data.customer_type;
   const kind = lead.data.applicant_kind;
   const missing = missingForSubmit(lead, docs, apps, lookups.required ?? {}, lookups.shareholder_required ?? {});
-  const progress = journeyProgress(type, kind, missing);
+  const offTaker = isOffTakerRegistration(lead.data);
+  const progress = journeyProgress(type, kind, missing, offTaker);
   const firstApp = apps.find((a) => a.status !== "deleted")?.client_ref ?? null;
 
   const keep = async (choice: "mine" | "server") => {
@@ -121,7 +122,7 @@ export default function LeadDetail() {
 
           {editable ? (
             <Card style={{ gap: space.sm }}>
-              <Button label="Continue" icon="arrow-right" onPress={() => openJourneyStep(ref, resumeAt(type, kind, missing), firstApp, "push")} />
+              <Button label="Continue" icon="arrow-right" onPress={() => openJourneyStep(ref, resumeAt(type, kind, missing, offTaker), firstApp, "push")} />
               <Text variant="caption" color={colors.slate}>
                 Opens the first step that still needs something. The steps, in order:
               </Text>

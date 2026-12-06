@@ -7,7 +7,7 @@ class Crm_application_model extends CI_Model
 {
     const FIELDS = array(
         'loan_product_id', 'amount', 'months', 'interest', 'currency', 'loan_date', 'narration',
-        'processing_fee', 'off_taker', 'crb_search', 'pacra_search', 'previous_facilities', 'past_loans_comment', 'security_notes',
+        'processing_fee', 'off_taker', 'off_taker_lead_id', 'crb_search', 'pacra_search', 'previous_facilities', 'past_loans_comment', 'security_notes',
         'bank_statement_notes', 'about_transaction', 'risk_analysis',
     );
     const STATUSES = array('submitted', 'approved', 'rejected', 'sent_back');
@@ -61,6 +61,18 @@ class Crm_application_model extends CI_Model
         if (!$ok) throw new Crm_rule_exception('Choose an approved off-taker from the list.');
     }
 
+    // An off-taker registered with the loan: a business lead of category Off-taker that the user can see, still open.
+    private function assert_off_taker_lead($lead, $value)
+    {
+        if ($lead->customer_type !== 'business') throw new Crm_rule_exception('An off-taker applies to business loans only.');
+        $id = ctype_digit(trim((string) $value)) ? (int) $value : 0;
+        $other = $id && $id !== (int) $lead->id ? $this->db->where('id', $id)->get('crm_leads')->row() : null;
+        $ok = $other && $other->customer_type === 'business' && !in_array($other->status, array('deleted', 'rejected'), true)
+            && $this->Crm_lead_model->registers_off_taker($id) && $this->Crm_lead_model->can_access($other);
+        if (!$ok) throw new Crm_rule_exception('The off-taker registration was not found. Register the off-taker again, or choose an approved one.');
+        return $id;
+    }
+
     // Loan terms are checked whenever they are given (approval divides by months), with or without a product.
     private function assert_loan_values(array $clean)
     {
@@ -100,7 +112,14 @@ class Crm_application_model extends CI_Model
         }
         $this->assert_loan_values($clean);
         $clean = $this->Crm_lead_model->formats()->application($clean);
-        if (isset($clean['off_taker']) && $clean['off_taker'] !== null) $this->assert_off_taker($lead, $clean['off_taker']);
+        // An approved off-taker, or one being registered with the loan (its own lead): one or the other, never both.
+        if (isset($clean['off_taker']) && $clean['off_taker'] !== null) {
+            $this->assert_off_taker($lead, $clean['off_taker']);
+            $clean['off_taker_lead_id'] = null;
+        } elseif (isset($clean['off_taker_lead_id']) && $clean['off_taker_lead_id'] !== null) {
+            $clean['off_taker_lead_id'] = $this->assert_off_taker_lead($lead, $clean['off_taker_lead_id']);
+            $clean['off_taker'] = null;
+        }
         $client_ref = isset($data['client_ref']) && $data['client_ref'] !== '' ? (string) $data['client_ref'] : null;
         $existing = null;
         if ($application_id) {

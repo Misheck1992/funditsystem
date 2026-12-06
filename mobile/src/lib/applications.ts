@@ -61,13 +61,14 @@ export function applicationFieldsFor(type: "individual" | "business"): Applicati
   ];
 }
 
-/**
- * The off-takers an officer may put on a business loan: approved business customers of the
- * "off_taker" category that the officer registered (the server sends only the officer's own customers,
- * and refuses any other off-taker).
- */
-export function offTakers(customers: Customer[]): Customer[] {
-  return customers.filter((c) => c.type === "business" && c.category === "off_taker" && (c.approval_status ?? "").toLowerCase() === "approved");
+/** The off-takers a business loan may name: every approved off-taker, shown as the admin loan form shows them. */
+export function offTakerOptions(list: { id: number; name: string; registration_number: string | null }[] | undefined): { slug: string; name: string }[] {
+  return (list ?? []).map((o) => ({ slug: String(o.id), name: o.registration_number ? `${o.name} - ${o.registration_number}` : o.name }));
+}
+
+/** A business lead that registers an off-taker (category Off-taker): no loan and no shareholders needed. */
+export function isOffTakerRegistration(data: { customer_type: string; details: Record<string, any> }): boolean {
+  return data.customer_type === "business" && data.details?.category === "off_taker";
 }
 
 /** Bank statement years: this year back ten years, newest first (the server refuses a future year). */
@@ -135,7 +136,7 @@ export function missingForSubmit(
       if (!ok) missing[key] = label;
     }
   }
-  // The server refuses a submit without a loan application (Crm_workflow_model::submit).
-  if (!apps.some((a) => a.status !== "deleted")) missing.application = "At least one loan application";
+  // The server refuses a submit without a loan application (Crm_workflow_model::submit), except an off-taker's registration.
+  if (!isOffTakerRegistration(data) && !apps.some((a) => a.status !== "deleted")) missing.application = "At least one loan application";
   return missing;
 }

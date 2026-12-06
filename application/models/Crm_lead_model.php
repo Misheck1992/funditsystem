@@ -384,7 +384,10 @@ class Crm_lead_model extends CI_Model
         $missing = array();
         $total = 0;
         if ($lead->applicant_kind !== 'existing') {
+            // Shareholders and directors are not required for an off-taker (it buys; it does not borrow).
+            $off_taker = $lead->customer_type === 'business' && isset($details->category) && $details->category === 'off_taker';
             foreach ($required[$lead->customer_type] as $key => $label) {
+                if ($off_taker && strpos($key, 'shareholders:') === 0) continue;
                 $total++;
                 if (!$this->satisfied($key, $lead, $details)) $missing[$key] = $label;
             }
@@ -419,6 +422,14 @@ class Crm_lead_model extends CI_Model
             'completeness' => $pct, 'missing_fields' => json_encode($missing),
         ));
         return array('completeness' => $pct, 'missing' => $missing);
+    }
+
+    // A business lead that registers an off-taker (category Off-taker): no shareholders and no loan needed.
+    public function registers_off_taker($lead_id)
+    {
+        $row = $this->db->select('b.category')->from('crm_leads l')->join('crm_lead_businesses b', 'b.lead_id = l.id')
+            ->where('l.id', (int) $lead_id)->where('l.customer_type', 'business')->get()->row();
+        return $row && $row->category === 'off_taker';
     }
 
     private function satisfied($key, $lead, $details)

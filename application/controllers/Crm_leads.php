@@ -137,7 +137,7 @@ class Crm_leads extends CI_Controller
             'currencies' => $this->db->select('currency_id, currency_code')->order_by('currency_code')->get('currencies')->result(),
             // As the admin's corporate loan form (Loan.php): approved off-takers, business loans only.
             'off_takers' => $lead->customer_type === 'business'
-                ? $this->db->select('id, EntityName')->where('category', 'off_taker')->where('approval_status', 'Approved')->order_by('EntityName')->get('corporate_customers')->result()
+                ? $this->db->select('id, EntityName, RegistrationNumber')->where('category', 'off_taker')->where('approval_status', 'Approved')->order_by('id', 'DESC')->get('corporate_customers')->result()
                 : array(),
             'missing' => $this->flash_missing($lead),
         ));

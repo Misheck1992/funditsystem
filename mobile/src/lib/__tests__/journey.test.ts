@@ -44,3 +44,10 @@ it("progress names what each step still needs; review is ready once nothing does
   expect(p[p.length - 1]).toMatchObject({ kind: "review", needs: [] });
   expect(p.find((s) => s.kind === "customer" && s.needs.includes("Photograph"))).toBeTruthy();
 });
+
+it("an off-taker registration is the business steps and review, with no loan application", () => {
+  const j = journeyFor("business", "new", true);
+  expect(j.map((s) => s.kind)).toEqual([...BUSINESS_STEPS.map(() => "customer"), "review"]);
+  expect(j[j.length - 1].number).toBe(BUSINESS_STEPS.length + 1);
+  expect(resumeAt("business", "new", {}, true).kind).toBe("review");
+});

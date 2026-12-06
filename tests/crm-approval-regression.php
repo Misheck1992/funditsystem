@@ -38,7 +38,7 @@ $db->query("INSERT INTO employees VALUES (7,3),(8,2),(9,2)");
 // Stub Loan_model: the real add_loan writes loan, trail, schedules and account rows on this connection.
 $test_ci->Loan_model=new class {
     public function add_loan($loan_number,$lamount,$lmonths,$interest,$product_id,$ldate,$loan_customer,$customer_type,$worthness_file,$narration,$added_by,$method,$fee_amount,$currency,$offtaker,$processing_fee,$appraisal_data=array()) {
-        $GLOBALS['loan_calls'][]=compact('lamount','lmonths','interest','product_id','ldate','loan_customer','customer_type','narration','added_by','currency','processing_fee','appraisal_data');
+        $GLOBALS['loan_calls'][]=compact('lamount','lmonths','interest','product_id','ldate','loan_customer','customer_type','narration','added_by','currency','processing_fee','offtaker','appraisal_data');
         if (!empty($GLOBALS['loan_fail'])) return 'Invalid loan product.';
         $per_month=$lamount/(int)$lmonths; // the real add_loan divides by the term
         $id=$GLOBALS['next_loan']++;
@@ -295,6 +295,37 @@ $ap->approve($pv,9);
 $pc=$db->where('crm_lead_id',$pv)->get('individual_customers')->row();
 $pb=$db->where('customer_id',$pc->id)->order_by('id')->get('bank_details')->result();
 check_sales(count($pb)===2&&(string)$pb[0]->bank_branch==='0'&&(int)$pb[1]->bank_branch===7,'bank_branch as the admin form leaves it: a province key becomes 0 in the INT column, numbers stay');
+
+// An off-taker registered with a loan: its own business lead (category Off-taker), no shareholders, no loan of its own;
+// approved first, and the loan then takes its customer id.
+$GLOBALS['uid']=7;
+$otd=array('EntityName'=>'Fresh Buyer','entity_type'=>'Limited Company','category'=>'off_taker','DateOfIncorporation'=>'2020-01-01','TaxIdentificationNumber'=>'TIN-9',
+    'Country'=>'ZM','contact_email'=>'buy@example.com','phone_number'=>'+260977000333','RegistrationNumber'=>'RC-OT');
+$ot=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>2),$otd,7);
+$otref=lead_row($ot)->reference;
+put_file("crm/$otref/company_certificate_aa11.pdf");
+$db->insert('crm_lead_documents',array('lead_id'=>$ot,'doc_type'=>'company_certificate','file_path'=>"crm/$otref/company_certificate_aa11.pdf",'original_name'=>'cert.pdf','mime'=>'application/pdf','size'=>10,'uploaded_by'=>7));
+$c=$m->refresh_completeness($ot);
+check_sales($c['completeness']===100&&!isset($c['missing']['shareholders:1']),'An off-taker needs no shareholder or director');
+$plain=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>2),array('category'=>'client','EntityName'=>'Plain Co')+$otd,7);
+check_sales(isset($m->refresh_completeness($plain)['missing']['shareholders:1']),'A client business still needs a shareholder');
+$w->submit($ot,7);
+check_sales(lead_row($ot)->status==='submitted','An off-taker registration is submitted with no loan of its own');
+$bl=$m->create_lead(array('customer_type'=>'business','source'=>'staff','branch_id'=>2),array('EntityName'=>'Borrow Co','RegistrationNumber'=>'RC-B','category'=>'client','contact_email'=>'b@example.com','Country'=>'ZM','phone_number'=>'+260977000444'),7);
+$blapp=$a->save_application($bl,array('loan_product_id'=>1,'amount'=>20000,'months'=>12,'interest'=>10,'currency'=>'ZMW','loan_date'=>'2026-12-01','off_taker_lead_id'=>$ot),null,7);
+check_sales((int)$db->where('id',$blapp)->get('crm_loan_applications')->row()->off_taker_lead_id===$ot,'The loan names the off-taker being registered');
+throws_rule(function() use($a,$bl,$blapp,$plain){$a->save_application($bl,array('off_taker_lead_id'=>$plain),$blapp,7);},'A client business lead named as off-taker','off-taker registration');
+$GLOBALS['uid']=9;
+$db->where('id',$bl)->update('crm_leads',array('status'=>'submitted')); $db->where('id',$blapp)->update('crm_loan_applications',array('status'=>'submitted'));
+$before=snapshot();
+throws_rule(function() use($ap,$bl){$ap->approve($bl,9);},'Loan approved before its off-taker',"Approve the off-taker lead $otref first");
+check_sales(snapshot()===$before&&lead_row($bl)->status==='submitted','A loan waiting for its off-taker writes nothing');
+$r=$ap->approve($ot,9);
+$otc=$db->where('crm_lead_id',$ot)->get('corporate_customers')->row();
+check_sales($otc->category==='off_taker'&&$otc->approval_status==='Approved'&&$r['loan_ids']===array(),'The off-taker becomes an approved off-taker customer, with no loan');
+$GLOBALS['loan_calls']=array();
+$ap->approve($bl,9);
+check_sales(count($GLOBALS['loan_calls'])===1&&$GLOBALS['loan_calls'][0]['offtaker']===(int)$otc->id&&$db->where('id',$blapp)->get('crm_loan_applications')->row()->off_taker===(string)$otc->id,'The loan takes the new off-taker customer');
 
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($GLOBALS['root'],FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir()?rmdir($f->getPathname()):unlink($f->getPathname());
 rmdir($GLOBALS['root']);

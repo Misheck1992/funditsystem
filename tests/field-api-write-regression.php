@@ -211,19 +211,34 @@ check_sales($s===200&&is_int($p['lead']['shareholders'][0]['id']),'Shareholders 
 list($s,$p)=upload($b['id'],$t7,array('doc_type'=>'id_file','client_ref'=>'s1','shareholder_id'=>$p['lead']['shareholders'][0]['id']));
 check_sales($s===200&&$p['lead']['documents'][0]['shareholder_id']===$p['lead']['shareholders'][0]['id'],'A shareholder document can name its shareholder');
 
-// Off-taker: business loans only, and only an approved off-taker the officer registered
-// (the admin's corporate loan form offers approved off-takers; the field app narrows that to the officer's own).
+// Off-taker: business loans only, and any approved off-taker, as the admin's corporate loan form offers.
 $db->query("INSERT INTO corporate_customers (id,EntityName,Country,Branch,category,approval_status,added_by) VALUES (9001,'My Offtaker','ZM','1','off_taker','Approved',7),(9002,'Their Offtaker','ZM','1','off_taker','Approved',8),(9003,'Pending Offtaker','ZM','1','off_taker','Not Approved',7),(9004,'My Client','ZM','1','client','Approved',7)");
 list($s,$p)=api('lead_create',array(),$t7,array('client_ref'=>'oi','customer_type'=>'individual','details'=>array('Firstname'=>'Ind')));
 list($s,$p)=api('application_save',array($p['lead']['id']),$t7,array('client_ref'=>'o1','data'=>array('off_taker'=>9001)));
 check_sales($s===422,'An individual loan takes no off-taker');
-foreach (array('9002'=>"another officer's",'9003'=>'a not yet approved','9004'=>'a client (not an off-taker) as','Acme'=>'a typed') as $ot=>$what) {
+foreach (array('9003'=>'a not yet approved','9004'=>'a client (not an off-taker) as','Acme'=>'a typed') as $ot=>$what) {
     list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o-'.$ot,'data'=>array('off_taker'=>$ot)));
     check_sales($s===422,"A business loan refuses $what off-taker");
 }
 list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o2','data'=>array('off_taker'=>9001)));
 $o2=array_values(array_filter($p['lead']['applications'],function($a){return $a['client_ref']==='o2';}));
-check_sales($s===200&&count($o2)===1&&(string)$o2[0]['off_taker']==='9001',"A business loan takes the officer's own approved off-taker");
+check_sales($s===200&&count($o2)===1&&(string)$o2[0]['off_taker']==='9001',"A business loan takes an approved off-taker");
+list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o3','data'=>array('off_taker'=>9002)));
+check_sales($s===200,"A business loan takes an approved off-taker another officer registered");
+// An off-taker registered on the tablet with the loan: its own business lead (category Off-taker), named by client_ref.
+list($s,$p)=api('lead_create',array(),$t7,array('client_ref'=>'ot-lead','customer_type'=>'business','details'=>array('EntityName'=>'New Buyer','category'=>'off_taker')));
+$otl=$p['lead']['id'];
+list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o4','data'=>array('off_taker'=>'','off_taker_lead_ref'=>'ot-lead')));
+$o4=array_values(array_filter($p['lead']['applications'],function($a){return $a['client_ref']==='o4';}));
+check_sales($s===200&&$o4[0]['off_taker_lead_ref']==='ot-lead'&&$o4[0]['off_taker_lead_id']===$otl&&$o4[0]['off_taker']===null,'A loan names an off-taker being registered, by its lead reference');
+list($s,$p)=api('application_save',array($b['id']),$t7,array('application_id'=>$o4[0]['id'],'base_updated_at'=>$o4[0]['updated_at'],'data'=>array('off_taker'=>9001)));
+$o4=array_values(array_filter($p['lead']['applications'],function($a){return $a['client_ref']==='o4';}));
+check_sales($s===200&&$o4[0]['off_taker_lead_ref']===null&&(string)$o4[0]['off_taker']==='9001','Choosing an approved off-taker drops the registration link');
+list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o5','data'=>array('off_taker_lead_ref'=>'no-such-lead')));
+check_sales($s===422,'A registration that has not arrived is refused');
+list($s,$p)=api('lead_create',array(),$t7,array('client_ref'=>'client-lead','customer_type'=>'business','details'=>array('EntityName'=>'Not a buyer','category'=>'client')));
+list($s,$p)=api('application_save',array($b['id']),$t7,array('client_ref'=>'o6','data'=>array('off_taker_lead_ref'=>'client-lead')));
+check_sales($s===422,'A business lead that is not an off-taker cannot be named as one');
 echo "field api write regression: all checks passed\n";
 } finally {
     $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($GLOBALS['root'],FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);

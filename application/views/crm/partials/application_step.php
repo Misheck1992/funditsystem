@@ -11,7 +11,9 @@ $choose=function($name,$label,array $options,$col='col-md-4') use($a,$esc,$req_a
     return $h.'</select></div></div>';
 };
 $currency_options=array(); foreach($currencies as $c) $currency_options[$c->currency_id]=$c->currency_code;
-$off_taker_options=array(); foreach($off_takers as $o) $off_taker_options[$o->id]=$o->EntityName;
+// As the admin loan form: "Name - Registration number".
+$off_taker_options=array(); foreach($off_takers as $o) $off_taker_options[$o->id]=$o->EntityName.' - '.$o->RegistrationNumber;
+$ot_lead=$app && !empty($app->off_taker_lead_id) ? $this->db->select('l.id, l.reference, l.status, b.EntityName')->from('crm_leads l')->join('crm_lead_businesses b','b.lead_id = l.id','left')->where('l.id',(int)$app->off_taker_lead_id)->get()->row() : null;
 $area=function($name,$label) use($a,$esc){return '<div class="col-md-6"><div class="form-group"><label class="form-label">'.$esc($label).'</label><textarea class="form-control" rows="3" name="'.$name.'">'.$esc($a($name)).'</textarea></div></div>';};
 ?>
 <?php if(count($lead->applications)>1 || ($lead->applications && !$app)): ?><p>Applications on this lead:
@@ -26,7 +28,7 @@ $area=function($name,$label) use($a,$esc){return '<div class="col-md-6"><div cla
 <?php foreach($products as $p): ?><option value="<?= (int)$p->loan_product_id ?>" <?= $a('loan_product_id')===(string)$p->loan_product_id?'selected':'' ?>><?= $esc($p->product_name) ?></option><?php endforeach; ?></select></div></div>
 <?= $field('months','Term (Months)','number') ?><?= $field('interest','Interest Rate (%)','number') ?><?= $field('processing_fee','Processing Fee (%)','number') ?>
 <?= $field('loan_date','Start Date','date') ?><?= $lead->customer_type==='business'?$choose('off_taker','Off-Taker Corporate',$off_taker_options):'' ?>
-</div><div class="row"><?= $choose('crb_search','CRB Search',$opts('yes_no')) ?><?= $choose('pacra_search','PACRA Search',$opts('yes_no')) ?><?= $choose('previous_facilities','Previous Facilities',$opts('yes_no')) ?>
+</div><?php if($ot_lead): ?><div class="alert alert-warning">Off-taker being registered with this loan: <a href="<?= site_url('Crm_leads/edit/'.(int)$ot_lead->id) ?>"><?= $esc($ot_lead->reference) ?> <?= $esc($ot_lead->EntityName) ?></a> (<?= $esc(str_replace('_',' ',$ot_lead->status)) ?>). Approve it before this loan; the loan then takes it as its off-taker. Choosing an off-taker above replaces it.</div><?php endif; ?><div class="row"><?= $choose('crb_search','CRB Search',$opts('yes_no')) ?><?= $choose('pacra_search','PACRA Search',$opts('yes_no')) ?><?= $choose('previous_facilities','Previous Facilities',$opts('yes_no')) ?>
 </div><div class="row"><?= $area('narration','Narration') ?><?= $area('past_loans_comment','Past loans comment') ?><?= $area('security_notes','Security notes') ?>
 <?= $area('bank_statement_notes','Bank statement notes') ?><?= $area('about_transaction','About the transaction') ?><?= $area('risk_analysis','Risk analysis') ?></div></div></div>
 <div class="form-card"><div class="form-card-header"><i class="fa fa-list"></i> Bank statement summary</div><div class="form-card-body"><div id="statement-rows">

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomBar, Card, Page, ScreenHeader } from "@/components/Screen";
 import { toast } from "@/components/Toast";
 import { Banner, Button, Icon, Text } from "@/components/ui";
-import { missingForSubmit } from "@/lib/applications";
+import { isOffTakerRegistration, missingForSubmit } from "@/lib/applications";
 import { fixWhere, type FixPlace } from "@/lib/forms";
 import { journeyFor } from "@/lib/journey";
 import { openJourneyStep } from "@/lib/journeyNav";
@@ -30,7 +30,7 @@ export default function Review() {
   const editable = lead.status === "draft" || lead.status === "sent_back";
   const noLists = !lookups.required;
   const type = lead.data.customer_type;
-  const journey = journeyFor(type, lead.data.applicant_kind);
+  const journey = journeyFor(type, lead.data.applicant_kind, isOffTakerRegistration(lead.data));
   const firstApp = apps.find((a) => a.status !== "deleted")?.client_ref ?? "";
   const openFix = (place: FixPlace | null) => {
     if (!place) return;

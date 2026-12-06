@@ -95,6 +95,16 @@ class Crm_approval_model extends CI_Model
             }
             $linked_individual_id = (int) $linked->converted_individual_id;
         }
+        // 3b. An off-taker registered with a loan is approved first; the loan then takes its customer id.
+        $pending = $this->db->where('lead_id', (int) $lead->id)->where('status', 'submitted')->where('off_taker_lead_id IS NOT NULL', null, false)
+            ->get('crm_loan_applications')->result();
+        foreach ($pending as $app) {
+            $ot = $this->db->where('id', (int) $app->off_taker_lead_id)->get('crm_leads')->row();
+            if (!$ot || $ot->status !== 'approved' || !$ot->converted_corporate_id) {
+                throw new Crm_rule_exception('Approve the off-taker lead ' . ($ot ? $ot->reference : '#' . (int) $app->off_taker_lead_id) . ' first: loan ' . $app->reference . ' names it as its off-taker.');
+            }
+            $this->db->where('id', (int) $app->id)->update('crm_loan_applications', array('off_taker' => (string) (int) $ot->converted_corporate_id));
+        }
         // 4. Duplicates (new applicants only), after the staged values are known to fit the live columns.
         $used_existing = false;
         $customer_id = null;

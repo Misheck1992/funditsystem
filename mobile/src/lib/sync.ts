@@ -14,7 +14,7 @@ import { api, ApiError, getToken, OfflineError } from "./api";
 import { db, getMeta, nowIso, setMeta, type Db } from "./db";
 import { changed } from "./events";
 import { backoff, nextSendable, type QueueItem, type QueueKind } from "./queue";
-import { getApplication, getDocument, getLead, NOT_AVAILABLE, setSending, type LeadData } from "./store";
+import { enqueue, getApplication, getDocument, getLead, NOT_AVAILABLE, setSending, type LeadData } from "./store";
 
 export type SyncOutcome = "done" | "offline" | "signed-out" | "busy" | "error";
 
@@ -189,6 +189,16 @@ async function send(d: Db, item: QueueItem): Promise<void> {
       const app = await getApplication(need(item.item_ref));
       if (!app) return;
       const { statements, ...fields } = app.data;
+      // An off-taker registered with this loan that has not reached Fundit yet (its lead_create waits in the
+      // queue): send the loan without the link now, and queue it again, after that lead_create, with the link.
+      // Queued before sending, so the reply does not overwrite the link kept on the tablet.
+      if (fields.off_taker_lead_ref) {
+        const ot = await getLead(String(fields.off_taker_lead_ref));
+        if (ot && !ot.server_id) {
+          delete fields.off_taker_lead_ref;
+          if (!ot.parked_error) await enqueue(d, "application_save", item.lead_ref, item.item_ref);
+        }
+      }
       reply = await api.post(
         `application_save/${need(sid)}`,
         app.server_id

@@ -7,11 +7,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { applicationFieldsFor, checkAgainstProduct, offTakers, statementYears, type Customer, type LoanProduct } from "@/lib/applications";
+import { applicationFieldsFor, checkAgainstProduct, offTakerOptions, statementYears, type LoanProduct } from "@/lib/applications";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS } from "@/lib/forms";
 import { useListsRefresh } from "@/lib/useListsRefresh";
-import { deleteApplication, documentsOf, getCustomers, getLookups, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
+import { createLead, deleteApplication, documentsOf, getLead, getLookups, leadName, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
 import { colors, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
 import { DateField, ReadOnlyValue } from "./fields";
@@ -32,7 +32,6 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
     savedLookups !== undefined,
     [!lookups.currencies?.length && "currencies", !lookups.loan_products?.length && "loan_products", !lookups.enums?.month?.length && "month"].filter((k): k is string => !!k)
   );
-  const customers = (useStore(getCustomers) ?? []) as Customer[];
   const fields = applicationFieldsFor(lead.data.customer_type === "business" ? "business" : "individual");
   const docs = useStore(() => documentsOf(lead.client_ref), [lead.client_ref]) ?? [];
   const [appRef, setAppRef] = useState<string | null>(app?.client_ref ?? null);
@@ -44,6 +43,9 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
   const [statements, setStatements] = useState<Statement[]>(() =>
     (app?.data.statements ?? []).map((s: any) => ({ month: str(s.month), year: str(s.year), credit: str(s.credit), debit: str(s.debit) }))
   );
+  // An off-taker registered with this loan (its own business lead), until it is approved.
+  const [otLead, setOtLead] = useState<string>(str(app?.data.off_taker_lead_ref));
+  const otLeadRow = useStore(() => (otLead ? getLead(otLead) : Promise.resolve(null)), [otLead]);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -63,12 +65,13 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
     if (!v) return "";
     if (kind === "product") return products.find((p) => String(p.id) === v)?.name ?? v;
     if (kind === "currency") return (lookups.currencies ?? []).find((c) => c.id === v)?.code ?? v;
-    if (kind === "off_taker") return customers.find((c) => String(c.id) === v)?.name ?? `Customer #${v}`;
+    if (kind === "off_taker") return offTakerOptions(lookups.off_takers).find((o) => o.slug === v)?.name ?? `Customer #${v}`;
     return v;
   };
+  const shownOffTaker = () => (values.off_taker ? shown("off_taker", "off_taker") : otLeadRow ? `${leadName(otLeadRow)} (being registered)` : "");
 
   /** Saves what is on screen; returns the application's ref, or null when it cannot be saved yet. */
-  async function store(): Promise<string | null> {
+  async function store(extra: Record<string, string> = {}): Promise<string | null> {
     const problems = checkAgainstProduct(product, values);
     setErrors(problems);
     if (problems.length) {
@@ -76,7 +79,7 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
       return null;
     }
     const rows = statements.filter((s) => Object.values(s).some((v) => v.trim() !== ""));
-    const data = { ...(app?.data ?? {}), ...values, loan_product_id: values.loan_product_id ? Number(values.loan_product_id) : null, statements: rows };
+    const data = { ...(app?.data ?? {}), ...values, off_taker_lead_ref: values.off_taker ? "" : otLead, ...extra, loan_product_id: values.loan_product_id ? Number(values.loan_product_id) : null, statements: rows };
     const ref = await saveApplication(lead.client_ref, appRef, data);
     setAppRef(ref);
     return ref;
@@ -93,6 +96,27 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
       else router.replace({ pathname: "/lead/[ref]", params: { ref: lead.client_ref } });
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not save.", "failure");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Starts the off-taker's registration (a business lead, category Off-taker) and names it on this loan. */
+  async function registerOffTaker() {
+    const problems = checkAgainstProduct(product, values);
+    setErrors(problems);
+    if (problems.length) return toast("Fix the amount, term or interest shown in red first.", "failure");
+    setSaving(true);
+    try {
+      const otRef = await createLead("business", { category: "off_taker" }, lead.data.branch_id);
+      const ref = await store({ off_taker: "", off_taker_lead_ref: otRef });
+      if (!ref) return;
+      setOtLead(otRef);
+      set("off_taker")("");
+      toast("Off-taker registration started. Fill it in, then come back to this loan.");
+      router.push({ pathname: "/lead/[ref]/edit", params: { ref: otRef } });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not start the registration.", "failure");
     } finally {
       setSaving(false);
     }
@@ -122,7 +146,7 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
               {fields.map((f) => (
                 <View key={f.name} style={{ flexGrow: 1, flexBasis: f.kind === "textarea" ? "100%" : 280 }}>
                   {!editable ? (
-                    <ReadOnlyValue label={f.label} value={shown(f.name, f.kind)} />
+                    <ReadOnlyValue label={f.label} value={f.kind === "off_taker" ? shownOffTaker() : shown(f.name, f.kind)} />
                   ) : f.kind === "product" ? (
                     <View style={{ gap: space.xs }}>
                       <Select
@@ -157,15 +181,31 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
                       icon="currency-usd"
                     />
                   ) : f.kind === "off_taker" ? (
-                    <Select
-                      label={f.label}
-                      required={f.name in required}
-                      value={values.off_taker || null}
-                      options={offTakers(customers).map((c) => ({ slug: String(c.id), name: c.name }))}
-                      onChange={(v) => set("off_taker")(v ?? "")}
-                      emptyHint="No approved off-takers yet. Register the off-taker as a Business with the category Off taker; it appears here once approved."
-                      icon="domain"
-                    />
+                    <View style={{ gap: space.sm }}>
+                      <Select
+                        label={f.label}
+                        required={f.name in required}
+                        value={values.off_taker || null}
+                        options={offTakerOptions(lookups.off_takers)}
+                        onChange={(v) => {
+                          set("off_taker")(v ?? "");
+                          if (v) setOtLead("");
+                        }}
+                        emptyHint="No approved off-takers yet. Register a new one below."
+                        icon="domain"
+                      />
+                      {otLead && !values.off_taker ? (
+                        <Banner tone="amber" icon="handshake-outline" title={`Off-taker being registered: ${otLeadRow ? leadName(otLeadRow) : "new off-taker"}`}
+                          body="Fill in and submit its registration too. The reviewer approves the off-taker first; this loan then takes it.">
+                          <View style={{ flexDirection: "row", gap: space.sm, paddingTop: space.sm }}>
+                            <Button label="Open registration" icon="pencil" tone="secondary" onPress={() => router.push({ pathname: "/lead/[ref]/edit", params: { ref: otLead } })} style={{ flex: 1 }} />
+                            <Button label="Remove" icon="close" tone="quiet" onPress={() => setOtLead("")} style={{ flex: 1 }} />
+                          </View>
+                        </Banner>
+                      ) : (
+                        <Button label="Register a new off-taker" icon="plus" tone="quiet" onPress={registerOffTaker} disabled={saving} />
+                      )}
+                    </View>
                   ) : f.kind === "yesno" ? (
                     <Select
                       label={f.label}

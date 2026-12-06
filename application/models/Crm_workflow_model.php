@@ -93,6 +93,8 @@ class Crm_workflow_model extends CI_Model
             $check = $this->Crm_lead_model->refresh_completeness($lead->id);
             $missing = $check['missing'];
             $apps = $this->db->where('lead_id', (int) $lead->id)->where('status !=', 'deleted')->count_all_results('crm_loan_applications');
+            // Registering an off-taker asks for no loan of its own.
+            if (!$apps && $this->Crm_lead_model->registers_off_taker($lead->id)) $apps = 1;
             if ($check['completeness'] < 100 || !$apps) {
                 if (!$apps) $missing['application'] = 'At least one loan application';
                 throw new Crm_rule_exception('Complete the missing items before submitting.', array('missing' => $missing));

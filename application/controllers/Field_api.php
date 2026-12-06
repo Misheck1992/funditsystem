@@ -132,6 +132,12 @@ class Field_api extends CI_Controller
             $lead = $this->visible($lead_id);
             $data = $this->assoc($b['data'] ?? array());
             if (array_key_exists('off_taker', $data)) $this->check_off_taker($lead, $data['off_taker']);
+            // An off-taker registered on the tablet with this loan is named by that lead's client_ref.
+            if (array_key_exists('off_taker_lead_ref', $data)) {
+                $ref = trim((string) $data['off_taker_lead_ref']);
+                $data['off_taker_lead_id'] = $ref === '' ? null : $this->off_taker_lead_id($ref);
+                unset($data['off_taker_lead_ref']);
+            }
             $app_id = !empty($b['application_id']) ? (int) $b['application_id'] : null;
             if ($app_id) {
                 $base = $this->base($b);
@@ -254,10 +260,17 @@ class Field_api extends CI_Controller
         $value = trim((string) $off_taker);
         if ($value === '') return;
         if ($lead->customer_type !== 'business') throw new Crm_rule_exception('An off-taker applies to business loans only.');
-        $own = ctype_digit($value) && $this->db->where(array(
-            'id' => (int) $value, 'category' => 'off_taker', 'approval_status' => 'Approved', 'added_by' => $this->officer_id(),
-        ))->count_all_results('corporate_customers') === 1;
-        if (!$own) throw new Crm_rule_exception('Choose an approved off-taker that you registered.');
+        // As the admin loan form: any approved off-taker.
+        $ok = ctype_digit($value) && $this->db->where(array('id' => (int) $value, 'category' => 'off_taker', 'approval_status' => 'Approved'))
+            ->count_all_results('corporate_customers') === 1;
+        if (!$ok) throw new Crm_rule_exception('Choose an approved off-taker from the list.');
+    }
+
+    private function off_taker_lead_id($client_ref)
+    {
+        $row = $this->db->select('id')->where('client_ref', $client_ref)->get('crm_leads')->row();
+        if (!$row) throw new Crm_rule_exception('The off-taker registration has not reached Fundit yet. It is sent first; try again.');
+        return (int) $row->id;
     }
 
     private function visible($lead_id)

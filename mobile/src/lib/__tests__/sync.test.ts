@@ -328,3 +328,30 @@ it("a lead the server never accepted can be discarded, so sign-out is not blocke
   expect(await getLead(ref)).toBeNull();
   expect(await waitingCount()).toBe(0);
 });
+
+it("a loan naming an off-taker not yet on the server goes without the link first, then with it after the off-taker", async () => {
+  const { saveApplication, getApplication } = require("../store");
+  const borrower = await createLead("business", { EntityName: "Borrow Co", category: "client" });
+  const appRef = await saveApplication(borrower, null, { amount: "1000" });
+  const offTaker = await createLead("business", { category: "off_taker" });
+  await saveApplication(borrower, appRef, { amount: "1000", off_taker: "", off_taker_lead_ref: offTaker });
+  post.mockImplementation(async (path: string, body: any) => {
+    if (path === "lead_create" && body.client_ref === borrower) return { lead: serverLead(50, borrower, "b1", { customer_type: "business" }) };
+    if (path === "lead_create") return { lead: serverLead(60, offTaker, "o1", { customer_type: "business" }) };
+    if (path === "application_save/50") {
+      const sa = { id: 70, client_ref: appRef, status: "draft", updated_at: "a1", amount: "1000", off_taker_lead_ref: body.data.off_taker_lead_ref ?? null };
+      return { lead: serverLead(50, borrower, "b2", { customer_type: "business", applications: [sa] }) };
+    }
+    throw new Error("unexpected " + path);
+  });
+  expect(await syncNow()).toBe("done");
+  const calls = post.mock.calls.map((c: any[]) => [c[0], c[1].data?.off_taker_lead_ref]);
+  expect(calls).toEqual([
+    ["lead_create", undefined],
+    ["application_save/50", undefined],
+    ["lead_create", undefined],
+    ["application_save/50", offTaker],
+  ]);
+  expect((await getApplication(appRef))?.data.off_taker_lead_ref).toBe(offTaker);
+  expect(await waitingCount()).toBe(0);
+});

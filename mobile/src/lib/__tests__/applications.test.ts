@@ -1,4 +1,4 @@
-import { applicationFieldsFor, checkAgainstProduct, offTakers, searchCustomers, type Customer } from "../applications";
+import { applicationFieldsFor, checkAgainstProduct, searchCustomers, type Customer } from "../applications";
 
 const open = { id: 1, name: "Open", minimum_principal: null, maximum_principal: null, interest_min: null, interest_max: null };
 const capped = { ...open, minimum_principal: 500, maximum_principal: 5000, interest_min: 5, interest_max: 30 };
@@ -101,11 +101,25 @@ describe("the loan application follows the admin's loan form for each customer t
   });
 });
 
-describe("offTakers: only the officer's own approved off-takers", () => {
-  const c = (id: number, extra: Partial<Customer>): Customer => ({ id, type: "business", name: `C${id}`, id_number: null, phone: null, branch: null, approval_status: "Approved", category: "off_taker", ...extra });
-  it("keeps approved business off-takers and drops clients, unapproved ones and individuals", () => {
-    const list = [c(1, {}), c(2, { category: "client" }), c(3, { approval_status: "Not Approved" }), c(4, { type: "individual", category: null }), c(5, { approval_status: "APPROVED" })];
-    expect(offTakers(list).map((x) => x.id)).toEqual([1, 5]);
+describe("off-takers, as the admin loan form", () => {
+  const { offTakerOptions, isOffTakerRegistration, missingForSubmit } = require("../applications");
+  it("lists every approved off-taker as Name - Registration number", () => {
+    expect(offTakerOptions([{ id: 9, name: "Buyer Ltd", registration_number: "RC-1" }, { id: 4, name: "No Reg", registration_number: null }])).toEqual([
+      { slug: "9", name: "Buyer Ltd - RC-1" },
+      { slug: "4", name: "No Reg" },
+    ]);
+    expect(offTakerOptions(undefined)).toEqual([]);
+  });
+  it("knows a business lead that registers an off-taker", () => {
+    expect(isOffTakerRegistration({ customer_type: "business", details: { category: "off_taker" } })).toBe(true);
+    expect(isOffTakerRegistration({ customer_type: "business", details: { category: "client" } })).toBe(false);
+    expect(isOffTakerRegistration({ customer_type: "individual", details: {} })).toBe(false);
+  });
+  it("an off-taker registration needs no loan and no shareholder or director", () => {
+    const required = { business: { EntityName: "Entity name", "shareholders:1": "At least one shareholder" }, application: { amount: "Amount" } };
+    const lead = (category: string) => ({ data: { customer_type: "business", applicant_kind: "new", details: { EntityName: "B", category }, branch_id: 1, shareholders: [] } });
+    expect(missingForSubmit(lead("off_taker"), [], [], required)).toEqual({});
+    expect(missingForSubmit(lead("client"), [], [], required)).toEqual({ "shareholders:1": "At least one shareholder", application: "At least one loan application" });
   });
 });
 

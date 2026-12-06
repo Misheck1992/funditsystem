@@ -192,6 +192,12 @@ export async function saveLeadDraft(ref: string, patch: Partial<LeadData>, step:
 }
 
 /** Saves an application (new when appRef is null) and its statements. Returns its ref. */
+/** The loan that names this lead as the off-taker it registers, if any (to lead the officer back to it). */
+export async function loanNamingOffTaker(offTakerRef: string): Promise<LocalApplication | null> {
+  const rows = await (await db()).getAllAsync("SELECT * FROM applications WHERE data LIKE ?", `%${offTakerRef}%`);
+  return rows.map(appRow).find((a) => a.data.off_taker_lead_ref === offTakerRef && a.status !== "deleted") ?? null;
+}
+
 export async function saveApplication(leadRef: string, appRef: string | null, data: Record<string, any>): Promise<string> {
   const d = await db();
   const ref = appRef ?? newRef();
