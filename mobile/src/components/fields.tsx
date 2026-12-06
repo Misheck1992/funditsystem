@@ -39,19 +39,37 @@ export function iconFor(spec: FieldSpec): IconName {
   return "pencil-outline";
 }
 
+/** A value shown, not edited: a submitted lead viewed by its officer. */
+export function ReadOnlyValue({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <FieldLabel label={label} />
+      <Text variant="body" color={value ? colors.ink : colors.slate}>
+        {value || "Not given"}
+      </Text>
+    </View>
+  );
+}
+
 export function FormField({
   spec,
   value,
   onChange,
   lookups,
   required,
+  readOnly,
 }: {
   spec: FieldSpec;
   value: string;
   onChange: (v: string) => void;
   lookups: Lookups;
   required?: boolean;
+  readOnly?: boolean;
 }) {
+  if (readOnly) {
+    const shown = spec.kind === "select" ? (optionsFor(spec, lookups).find((o) => o.slug === value)?.name ?? value) : value;
+    return <ReadOnlyValue label={spec.label} value={shown} />;
+  }
   switch (spec.kind) {
     case "select":
       return (

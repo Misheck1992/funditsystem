@@ -11,7 +11,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS, expiryApplies, fixWhere, listsMissing, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
 import { useListsRefresh } from "@/lib/useListsRefresh";
-import { documentsOf, getLookups, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
+import { journeyFor } from "@/lib/journey";
+import { openJourneyStep } from "@/lib/journeyNav";
+import { applicationsOf, documentsOf, getLookups, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
 import { colors, radius, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
 import { FormField } from "./fields";
@@ -51,6 +53,8 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
   const lookups = savedLookups ?? {};
   useListsRefresh(savedLookups !== undefined, listsMissing(steps, lookups));
   const docs = useStore(() => documentsOf(lead.client_ref), [lead.client_ref]) ?? [];
+  const apps = useStore(() => applicationsOf(lead.client_ref), [lead.client_ref]) ?? [];
+  const journey = journeyFor(lead.data.customer_type, lead.data.applicant_kind);
   const required = lookups.required?.[lead.data.customer_type] ?? {};
   const maxKb = lookups.upload_max_kb ?? 5120;
 
@@ -82,7 +86,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
     }
   }
 
-  async function go(to: number | "done") {
+  async function go(to: number | "done" | "application") {
     if (editable) {
       setSaving(true);
       try {
@@ -95,7 +99,10 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
       }
     }
     if (to === "done") router.replace({ pathname: "/lead/[ref]", params: { ref: lead.client_ref } });
-    else setIndex(to);
+    else if (to === "application") {
+      const app = apps.find((a) => a.status !== "deleted");
+      openJourneyStep(lead.client_ref, journey.find((s) => s.kind === "application")!, app?.client_ref ?? null);
+    } else setIndex(to);
   }
 
   const missing = missingItems(
@@ -121,7 +128,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
       <View style={{ backgroundColor: colors.primary, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, overflow: "hidden" }}>
         <WaveHeader
           title={lead.data.reference ?? "New registration"}
-          subtitle={`Step ${index + 1} of ${steps.length}: ${step.title}`}
+          subtitle={`Step ${index + 1} of ${journey.length}: ${step.title}`}
           back
           onBack={() => go("done")}
         />
@@ -138,7 +145,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
               </View>
             </Banner>
           ) : null}
-          {index === 0 ? <VisitLocation lead={lead} ask={askLocation && editable} /> : null}
+          {index === 0 ? <VisitLocation lead={lead} ask={askLocation && editable} editable={editable} /> : null}
 
           {step.fields.length ? (
             <Section
@@ -155,6 +162,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
                       spec={f}
                       lookups={lookups}
                       required={f.name in required || f.name === "ExpiryDate"}
+                      readOnly={!editable}
                       value={f.name === "branch_id" ? branch : (details[f.name] ?? "")}
                       onChange={(v) => (f.name === "branch_id" ? setBranch(v) : setDetails((d) => ({ ...d, [f.name]: v })))}
                     />
@@ -186,6 +194,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
                       spec={f}
                       lookups={lookups}
                       required={step.rows!.kind === "shareholders" && f.name in (lookups.shareholder_required ?? { gender: "Gender" })}
+                      readOnly={!editable}
                       value={row[f.name] ?? ""}
                       onChange={(v) => rowsState[1]((rows) => rows.map((r, j) => (j === i ? { ...r, [f.name]: v } : r)))}
                     />
@@ -227,7 +236,12 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
           {index < steps.length - 1 ? (
             <Button label="Next" icon="arrow-right" onPress={() => go(index + 1)} busy={saving} style={{ flex: 1 }} />
           ) : (
-            <Button label="Save and continue" icon="check" onPress={() => go("done")} busy={saving} style={{ flex: 1 }} />
+            // The loan application is the next step of the same journey, not a separate screen to remember.
+            editable || apps.some((a) => a.status !== "deleted") ? (
+              <Button label="Next: Loan application" icon="arrow-right" onPress={() => go("application")} busy={saving} style={{ flex: 1 }} />
+            ) : (
+              <Button label="Close" icon="check" onPress={() => go("done")} style={{ flex: 1 }} />
+            )
           )}
         </View>
       </BottomBar>
@@ -238,7 +252,7 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Where the visit took place: asked once on a new lead (after explaining why), retaken on demand. */
-function VisitLocation({ lead, ask }: { lead: LocalLead; ask: boolean }) {
+function VisitLocation({ lead, ask, editable }: { lead: LocalLead; ask: boolean; editable: boolean }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -298,7 +312,7 @@ function VisitLocation({ lead, ask }: { lead: LocalLead; ask: boolean }) {
         </Text>
       </View>
       {note ? <Text color={colors.slate}>{note}</Text> : null}
-      <Button label={latitude !== null ? "Retake location" : "Capture location"} icon="crosshairs-gps" tone="secondary" onPress={locate} busy={busy} />
+      {editable ? <Button label={latitude !== null ? "Retake location" : "Capture location"} icon="crosshairs-gps" tone="secondary" onPress={locate} busy={busy} /> : null}
       <LocationPrompt
         visible={asking}
         onAllow={() => {

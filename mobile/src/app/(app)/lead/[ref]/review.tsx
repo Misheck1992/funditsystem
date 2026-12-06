@@ -8,6 +8,8 @@ import { toast } from "@/components/Toast";
 import { Banner, Button, Icon, Text } from "@/components/ui";
 import { missingForSubmit } from "@/lib/applications";
 import { fixWhere, type FixPlace } from "@/lib/forms";
+import { journeyFor } from "@/lib/journey";
+import { openJourneyStep } from "@/lib/journeyNav";
 import { useStore } from "@/lib/events";
 import { applicationsOf, documentsOf, getLead, getLookups, leadName, submitLead } from "@/lib/store";
 import { syncNow } from "@/lib/sync";
@@ -28,10 +30,12 @@ export default function Review() {
   const editable = lead.status === "draft" || lead.status === "sent_back";
   const noLists = !lookups.required;
   const type = lead.data.customer_type;
+  const journey = journeyFor(type, lead.data.applicant_kind);
+  const firstApp = apps.find((a) => a.status !== "deleted")?.client_ref ?? "";
   const openFix = (place: FixPlace | null) => {
     if (!place) return;
-    if (place.kind === "step") router.push({ pathname: "/lead/[ref]/edit", params: { ref, step: String(place.index) } });
-    else router.push({ pathname: "/lead/[ref]/application", params: { ref, app: apps.find((a) => a.status !== "deleted")?.client_ref ?? "" } });
+    if (place.kind === "step") router.replace({ pathname: "/lead/[ref]/edit", params: { ref, step: String(place.index) } });
+    else router.replace({ pathname: "/lead/[ref]/application", params: { ref, app: firstApp } });
   };
 
   const submit = async () => {
@@ -50,7 +54,11 @@ export default function Review() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScreenHeader title="Review and submit" subtitle={leadName(lead)} />
+      <ScreenHeader
+        title="Review and submit"
+        subtitle={`Step ${journey.length} of ${journey.length} · ${leadName(lead)}`}
+        onBack={() => router.replace({ pathname: "/lead/[ref]", params: { ref } })}
+      />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         <Page style={{ padding: space.lg, gap: space.md }}>
           {!editable ? <Banner tone="amber" icon="lock-outline" title="Already submitted" body="This lead is with the reviewer." /> : null}
@@ -110,7 +118,16 @@ export default function Review() {
       </ScrollView>
       {editable ? (
         <BottomBar>
-          <Button label="Submit for review" icon="send-check" onPress={submit} busy={busy} disabled={items.length > 0 || noLists} />
+          <View style={{ flexDirection: "row", gap: space.md }}>
+            <Button
+              label="Back"
+              tone="secondary"
+              icon="arrow-left"
+              onPress={() => openJourneyStep(ref, journey[journey.length - 2], firstApp || null)}
+              style={{ flex: 1 }}
+            />
+            <Button label="Submit for review" icon="send-check" onPress={submit} busy={busy} disabled={items.length > 0 || noLists} style={{ flex: 1 }} />
+          </View>
         </BottomBar>
       ) : null}
     </View>

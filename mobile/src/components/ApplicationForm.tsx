@@ -14,7 +14,9 @@ import { useListsRefresh } from "@/lib/useListsRefresh";
 import { deleteApplication, documentsOf, getCustomers, getLookups, saveApplication, type LocalApplication, type LocalLead } from "@/lib/store";
 import { colors, space } from "@/theme";
 import { DocumentCapture } from "./DocumentCapture";
-import { DateField } from "./fields";
+import { DateField, ReadOnlyValue } from "./fields";
+import { journeyFor } from "@/lib/journey";
+import { openJourneyStep } from "@/lib/journeyNav";
 import { BottomBar, Card, Page, ScreenHeader } from "./Screen";
 import { toast } from "./Toast";
 import { Banner, Button, Field, Section, Select, Text } from "./ui";
@@ -51,6 +53,19 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
   const editable = (lead.status === "draft" || lead.status === "sent_back") && (!app?.status || app.status === "draft" || app.status === "sent_back");
   const maxKb = lookups.upload_max_kb ?? 5120;
   const set = (k: string) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
+  const journey = journeyFor(lead.data.customer_type, lead.data.applicant_kind);
+  const here = journey.find((s) => s.kind === "application")!;
+  const before = journey[here.number - 2] ?? null; // the last customer step; none on a repeat loan
+  const after = journey[here.number]; // review
+  /** What a field shows when viewed: the product, currency and off-taker by name. */
+  const shown = (name: string, kind: string): string => {
+    const v = values[name] ?? "";
+    if (!v) return "";
+    if (kind === "product") return products.find((p) => String(p.id) === v)?.name ?? v;
+    if (kind === "currency") return (lookups.currencies ?? []).find((c) => c.id === v)?.code ?? v;
+    if (kind === "off_taker") return customers.find((c) => String(c.id) === v)?.name ?? `Customer #${v}`;
+    return v;
+  };
 
   /** Saves what is on screen; returns the application's ref, or null when it cannot be saved yet. */
   async function store(): Promise<string | null> {
@@ -67,12 +82,15 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
     return ref;
   }
 
-  async function save(then: "stay" | "back") {
+  /** Saves, then moves along the journey: back to the customer's last step, or on to review. */
+  async function save(then: "before" | "after") {
     setSaving(true);
     try {
-      if (!(await store())) return;
-      if (then === "back") router.back();
-      else toast("Application saved");
+      const ref = editable ? await store() : appRef;
+      if (editable && !ref) return;
+      const target = then === "before" ? before : after;
+      if (target) openJourneyStep(lead.client_ref, target, ref);
+      else router.replace({ pathname: "/lead/[ref]", params: { ref: lead.client_ref } });
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not save.", "failure");
     } finally {
@@ -89,7 +107,11 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
 
   return (
     <View style={{ flex: 1 }}>
-      <ScreenHeader title="Loan application" subtitle={app?.data.reference ?? null} />
+      <ScreenHeader
+        title="Loan application"
+        subtitle={[`Step ${here.number} of ${journey.length}`, app?.data.reference].filter(Boolean).join(" · ")}
+        onBack={() => router.replace({ pathname: "/lead/[ref]", params: { ref: lead.client_ref } })}
+      />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         <Page style={{ padding: space.lg, gap: space.md }}>
           {!editable ? <Banner tone="amber" icon="lock-outline" title="This application can no longer be edited" /> : null}
@@ -99,7 +121,9 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
             <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.lg }}>
               {fields.map((f) => (
                 <View key={f.name} style={{ flexGrow: 1, flexBasis: f.kind === "textarea" ? "100%" : 280 }}>
-                  {f.kind === "product" ? (
+                  {!editable ? (
+                    <ReadOnlyValue label={f.label} value={shown(f.name, f.kind)} />
+                  ) : f.kind === "product" ? (
                     <View style={{ gap: space.xs }}>
                       <Select
                         label={f.label}
@@ -174,7 +198,18 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
           </Section>
 
           <Section title="Bank statement summary" hint="One row per month.">
-            {statements.map((s, i) => (
+            {!editable ? (
+              statements.length ? (
+                statements.map((s, i) => (
+                  <Text key={i}>
+                    {[s.month, s.year].filter(Boolean).join(" ") || "Month not given"} · credit {s.credit || "0"} · debit {s.debit || "0"}
+                  </Text>
+                ))
+              ) : (
+                <Text color={colors.slate}>No months given.</Text>
+              )
+            ) : null}
+            {(editable ? statements : []).map((s, i) => (
               <Card key={i} style={{ gap: space.sm }}>
                 <View style={{ flexDirection: "row", gap: space.sm }}>
                   <View style={{ flex: 1 }}>
@@ -232,14 +267,16 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
           ) : null}
         </Page>
       </ScrollView>
-      {editable ? (
-        <BottomBar>
-          <View style={{ flexDirection: "row", gap: space.md }}>
-            <Button label="Save" tone="secondary" icon="content-save-outline" onPress={() => save("stay")} busy={saving} style={{ flex: 1 }} />
-            <Button label="Save and close" icon="check" onPress={() => save("back")} disabled={saving} style={{ flex: 1 }} />
-          </View>
-        </BottomBar>
-      ) : null}
+      <BottomBar>
+        <View style={{ flexDirection: "row", gap: space.md }}>
+          {before ? <Button label="Back" tone="secondary" icon="arrow-left" onPress={() => save("before")} disabled={saving} style={{ flex: 1 }} /> : null}
+          {editable ? (
+            <Button label="Next: Review" icon="arrow-right" onPress={() => save("after")} busy={saving} style={{ flex: 1 }} />
+          ) : (
+            <Button label="Close" icon="check" onPress={() => router.replace({ pathname: "/lead/[ref]", params: { ref: lead.client_ref } })} style={{ flex: 1 }} />
+          )}
+        </View>
+      </BottomBar>
     </View>
   );
 }

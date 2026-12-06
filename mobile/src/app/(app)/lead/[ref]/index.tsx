@@ -1,15 +1,18 @@
 /** A lead: its state, the reviewer's comment, what the server refused, conflicts, history, applications and next steps. */
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { shownOf } from "@/components/LeadRow";
 import { Card, Page, ScreenHeader } from "@/components/Screen";
 import { toast } from "@/components/Toast";
-import { Banner, Button, StatusChip, Text, when } from "@/components/ui";
+import { Banner, Button, Icon, StatusChip, Text, when } from "@/components/ui";
+import { missingForSubmit } from "@/lib/applications";
+import { journeyProgress, resumeAt } from "@/lib/journey";
+import { openJourneyStep } from "@/lib/journeyNav";
 import { useStore } from "@/lib/events";
 import { db } from "@/lib/db";
-import { applicationsOf, discardable, discardLead, getLead, leadName } from "@/lib/store";
+import { applicationsOf, discardable, discardLead, documentsOf, getLead, getLookups, leadName } from "@/lib/store";
 import { resolveConflict } from "@/lib/sync";
 import { colors, space } from "@/theme";
 
@@ -28,6 +31,8 @@ export default function LeadDetail() {
   const { ref } = useLocalSearchParams<{ ref: string }>();
   const lead = useStore(() => getLead(ref), [ref]);
   const apps = useStore(() => applicationsOf(ref), [ref]) ?? [];
+  const docs = useStore(() => documentsOf(ref), [ref]) ?? [];
+  const lookups = useStore(getLookups) ?? {};
   const waiting = useStore(async () => !!(await (await db()).getFirstAsync("SELECT id FROM queue WHERE lead_ref = ?", ref)), [ref]);
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +50,11 @@ export default function LeadDetail() {
   const shown = shownOf(lead, !!waiting);
   const editable = lead.status === "draft" || lead.status === "sent_back";
   const existing = lead.data.applicant_kind === "existing";
+  const type = lead.data.customer_type;
+  const kind = lead.data.applicant_kind;
+  const missing = missingForSubmit(lead, docs, apps, lookups.required ?? {}, lookups.shareholder_required ?? {});
+  const progress = journeyProgress(type, kind, missing);
+  const firstApp = apps.find((a) => a.status !== "deleted")?.client_ref ?? null;
 
   const keep = async (choice: "mine" | "server") => {
     setBusy(true);
@@ -110,26 +120,71 @@ export default function LeadDetail() {
           ) : null}
 
           {editable ? (
+            <Card style={{ gap: space.sm }}>
+              <Button label="Continue" icon="arrow-right" onPress={() => openJourneyStep(ref, resumeAt(type, kind, missing), firstApp, "push")} />
+              <Text variant="caption" color={colors.slate}>
+                Opens the first step that still needs something. The steps, in order:
+              </Text>
+              {progress.map((s) => {
+                const done = s.kind === "review" ? !Object.keys(missing).length : !s.needs.length;
+                return (
+                  <Pressable
+                    key={s.number}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Step ${s.number}: ${s.title}. ${done ? "Done" : `Needs ${s.needs.join(", ")}`}`}
+                    onPress={() => openJourneyStep(ref, s, firstApp, "push")}
+                    style={({ pressed }) => ({ flexDirection: "row", gap: space.sm, alignItems: "center", paddingVertical: space.xs, opacity: pressed ? 0.6 : 1 })}
+                  >
+                    <Icon name={done ? "check-circle" : "alert-circle-outline"} size={22} color={done ? colors.success : colors.red} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyBold">
+                        {s.number}. {s.title}
+                      </Text>
+                      {s.needs.length ? (
+                        <Text variant="caption" color={colors.red}>
+                          Needs: {s.needs.join(", ")}
+                        </Text>
+                      ) : !done ? (
+                        <Text variant="caption" color={colors.slate}>
+                          Ready once the steps above are done.
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Icon name="chevron-right" size={22} color={colors.slate} />
+                  </Pressable>
+                );
+              })}
+            </Card>
+          ) : (
             <View style={{ gap: space.sm }}>
               {!existing ? (
-                <Button label="Customer details" icon="account-edit" tone="secondary" onPress={() => router.push({ pathname: "/lead/[ref]/edit", params: { ref } })} />
+                <Button
+                  label="View customer details"
+                  icon="account-details-outline"
+                  tone="secondary"
+                  onPress={() => router.push({ pathname: "/lead/[ref]/edit", params: { ref } })}
+                />
               ) : null}
-              <Button
-                label={apps.length ? "Loan application" : "Add the loan application"}
-                icon="cash"
-                tone="secondary"
-                onPress={() => router.push({ pathname: "/lead/[ref]/application", params: { ref, app: apps[0]?.client_ref ?? "" } })}
-              />
-              <Button label="Review and submit" icon="send-check" onPress={() => router.push({ pathname: "/lead/[ref]/review", params: { ref } })} />
+              {apps
+                .filter((a) => a.status !== "deleted")
+                .map((a) => (
+                  <Button
+                    key={a.client_ref}
+                    label={`View loan application${a.data.reference ? ` ${a.data.reference}` : ""}`}
+                    icon="cash"
+                    tone="secondary"
+                    onPress={() => router.push({ pathname: "/lead/[ref]/application", params: { ref, app: a.client_ref } })}
+                  />
+                ))}
             </View>
-          ) : null}
+          )}
 
           {apps.length ? (
             <Card style={{ gap: space.sm }}>
               <Text variant="title">Applications</Text>
               {apps.map((a) => (
                 <Text key={a.client_ref}>
-                  {[a.data.reference, a.data.amount ? `${a.data.currency ?? ""} ${a.data.amount}`.trim() : null, a.data.months ? `${a.data.months} months` : null, a.status]
+                  {[a.data.reference, a.data.amount ? `${(lookups.currencies ?? []).find((c) => c.id === String(a.data.currency))?.code ?? ""} ${a.data.amount}`.trim() : null, a.data.months ? `${a.data.months} months` : null, a.status]
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
