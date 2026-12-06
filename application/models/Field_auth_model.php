@@ -2,7 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 // Tablet sign-ins for the Field API. The password check is the admin's own
-// (User_access_model::login_user: AccessCode, sha1, AUTHORIZED); only Sales Agents with Crm_leads/edit
+// (User_access_model::login_user: AccessCode, sha1, AUTHORIZED); any role with Crm_leads/edit (Sales Agent, admin, ...)
 // may use a tablet, and that is re-checked on every request. Tokens are 32 random bytes; only their
 // sha256 is stored. A token lives 7 days from its last use.
 class Field_auth_model extends CI_Model
@@ -118,7 +118,8 @@ class Field_auth_model extends CI_Model
         ));
     }
 
-    // Runs the Sales Agent and permission checks as the officer, then puts back whatever session was there.
+    // Runs the permission check as the officer, then puts back whatever session was there. Any role with
+    // access to CRM leads (Crm_leads/edit) may use the app: Sales Agents, and admins or other staff too.
     private function assert_allowed($employee_id, $device_id)
     {
         $session = $this->session_for($employee_id, $device_id);
@@ -126,12 +127,11 @@ class Field_auth_model extends CI_Model
         $previous = $ci->session ?? null;
         $ci->session = $session;
         try {
-            $this->load->model('Sales_agent_customers_model');
-            $ok = $this->Sales_agent_customers_model->is_sales_agent() && has_access('Crm_leads/edit');
+            $ok = has_access('Crm_leads/edit');
         } finally {
             $ci->session = $previous;
         }
-        if (!$ok) throw new Field_auth_exception('not_allowed', 'Only Sales Agents with access to CRM leads can use the field app.');
+        if (!$ok) throw new Field_auth_exception('not_allowed', 'Your role needs access to CRM leads (Crm_leads/edit) to use the field app. Ask an administrator to grant it in Access.');
         return $session;
     }
 

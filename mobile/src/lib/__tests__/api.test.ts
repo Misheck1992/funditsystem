@@ -103,7 +103,7 @@ describe("signInMessage", () => {
   const { signInMessage } = require("../api");
   it("says plainly what went wrong", () => {
     expect(signInMessage(new ApiError(401, "invalid_credentials", "x"))).toMatch(/wrong username or password/i);
-    expect(signInMessage(new ApiError(403, "not_allowed", "x"))).toMatch(/not set up as a field officer/i);
+    expect(signInMessage(new ApiError(403, "not_allowed", "x"))).toMatch(/give your role access to CRM leads/i);
     expect(signInMessage(new OfflineError())).toMatch(/no signal/i);
     expect(signInMessage(new Error("This tablet holds Ann's work."))).toBe("This tablet holds Ann's work.");
   });

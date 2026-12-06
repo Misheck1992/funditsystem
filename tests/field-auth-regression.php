@@ -27,7 +27,7 @@ $db->query("CREATE TEMPORARY TABLE roles (id INT PRIMARY KEY,RoleName VARCHAR(50
 $db->query("CREATE TEMPORARY TABLE access (id INT AUTO_INCREMENT PRIMARY KEY,roleid INT,controllerid INT)");
 $db->query("CREATE TEMPORARY TABLE menuitems (id INT AUTO_INCREMENT PRIMARY KEY,mid INT,label VARCHAR(200),method VARCHAR(200),sortt INT,show_menu VARCHAR(3))");
 $db->query("CREATE TEMPORARY TABLE activity_logger (id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,activity TEXT,activity_cate VARCHAR(50),old_data TEXT,new_data TEXT)");
-$db->query("INSERT INTO roles VALUES (3,'Sales Agent'),(4,'Loan Officer')");
+$db->query("INSERT INTO roles VALUES (3,'Sales Agent'),(4,'Loan Officer'),(5,'Teller')");
 $db->query("INSERT INTO employees VALUES (7,'Field','Agent',3,1,''),(8,'Desk','Officer',4,1,'')");
 $db->query("INSERT INTO user_access (AccessCode,Password,Employee,Status,is_logged_in) VALUES ('agent7',SHA1('pw'),7,'AUTHORIZED','4321'),('desk8',SHA1('pw'),8,'AUTHORIZED',NULL)");
 $db->query("INSERT INTO menuitems (id,method) VALUES (50,'Crm_leads/edit')");
@@ -68,7 +68,13 @@ check_sales($test_ci->session===$admin_session,'Sign in restores the session it 
 // Refusals
 check_sales(code_of(function() use($auth){$auth->sign_in('agent7','bad','dev-A','Tab A');})==='invalid_credentials','Wrong password refused');
 check_sales(code_of(function() use($auth){$auth->sign_in('nobody','pw','dev-A','Tab A');})==='invalid_credentials','Unknown user refused');
-check_sales(code_of(function() use($auth){$auth->sign_in('desk8','pw','dev-B','Tab B');})==='not_allowed','Not a Sales Agent refused');
+// Any role with access to CRM leads may use the app, not only Sales Agents (an admin too).
+$rd=$auth->sign_in('desk8','pw','dev-B','Tab B');
+check_sales(!empty($rd['token']),'A non Sales Agent role with Crm_leads/edit signs in');
+$db->query("DELETE FROM crm_field_devices WHERE user_id=8");
+$db->query("DELETE FROM access WHERE roleid=4");
+check_sales(code_of(function() use($auth){$auth->sign_in('desk8','pw','dev-B','Tab B');})==='not_allowed','A role without Crm_leads/edit refused');
+$db->query("INSERT INTO access (roleid,controllerid) VALUES (4,50)");
 $db->query("UPDATE user_access SET Status='SUSPENDED' WHERE Employee=7");
 check_sales(code_of(function() use($auth){$auth->sign_in('agent7','pw','dev-A','Tab A');})==='invalid_credentials','Suspended account refused');
 $db->query("UPDATE user_access SET Status='AUTHORIZED' WHERE Employee=7");
@@ -98,8 +104,8 @@ $db->query("UPDATE user_access SET Status='AUTHORIZED' WHERE Employee=7");
 $db->query("DELETE FROM access WHERE roleid=3");
 check_sales(code_of(function() use($auth,$r2){$auth->authenticate($r2['token']);})==='not_allowed','Removed access cuts off the tablet');
 $db->query("INSERT INTO access (roleid,controllerid) VALUES (3,50)");
-$db->query("UPDATE employees SET Role=4 WHERE id=7");
-check_sales(code_of(function() use($auth,$r2){$auth->authenticate($r2['token']);})==='not_allowed','No longer a Sales Agent cuts off the tablet');
+$db->query("UPDATE employees SET Role=5 WHERE id=7");
+check_sales(code_of(function() use($auth,$r2){$auth->authenticate($r2['token']);})==='not_allowed','Moving to a role without CRM access cuts off the tablet');
 $db->query("UPDATE employees SET Role=3 WHERE id=7");
 check_sales($test_ci->session===$admin_session,'A refused request restores the session');
 

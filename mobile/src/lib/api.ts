@@ -120,7 +120,7 @@ export function signInMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "invalid_credentials") return "Wrong username or password.";
     if (err.code === "not_allowed")
-      return "This account is not set up as a field officer. Ask an administrator for Sales Agent access to Leads.";
+      return "This account cannot use the field app yet. Ask an administrator to give your role access to CRM leads.";
     return err.message;
   }
   return err instanceof Error ? err.message : "Sign-in failed.";
