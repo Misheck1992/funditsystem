@@ -74,6 +74,11 @@ export default function LeadDetail() {
           ) : null}
           {lead.parked_error ? (
             <Banner tone="red" icon="alert-circle-outline" title="The server refused a change" body={`${lead.parked_error} Fix it and the lead is sent again.`}>
+              {editable ? (
+                <View style={{ paddingTop: space.sm }}>
+                  <Button label="Show what to fix" icon="format-list-checks" onPress={() => router.push({ pathname: "/lead/[ref]/review", params: { ref } })} />
+                </View>
+              ) : null}
               {discardable(lead) ? (
                 <View style={{ paddingTop: space.sm }}>
                   <Button

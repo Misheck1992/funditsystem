@@ -153,8 +153,10 @@ it("a failed submit is dropped when the lead is edited, so it is submitted again
   post.mockResolvedValueOnce({ lead: serverLead(41, ref, "t1") });
   await syncNow();
   await submitLead(ref);
-  post.mockRejectedValueOnce(new ApiError(422, "rule", "Missing", { missing: { Lastname: "Last name" } }));
+  post.mockRejectedValueOnce(new ApiError(422, "rule", "Complete the missing items before submitting.", { missing: { Lastname: "Last name", application: "At least one loan application" } }));
   await syncNow();
+  // The officer sees what the server says is missing, not only that something is.
+  expect((await getLead(ref))?.parked_error).toBe("Complete the missing items before submitting. Missing: Last name, At least one loan application.");
   await saveLeadDraft(ref, { details: { Lastname: "Phiri" } }, "details");
   const d = await db();
   const kinds = (await d.getAllAsync<{ kind: string }>("SELECT kind FROM queue ORDER BY id")).map((r) => r.kind);

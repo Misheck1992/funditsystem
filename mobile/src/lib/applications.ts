@@ -130,5 +130,7 @@ export function missingForSubmit(
       if (!ok) missing[key] = label;
     }
   }
+  // The server refuses a submit without a loan application (Crm_workflow_model::submit).
+  if (!apps.some((a) => a.status !== "deleted")) missing.application = "At least one loan application";
   return missing;
 }

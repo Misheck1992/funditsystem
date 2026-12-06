@@ -64,6 +64,13 @@ async function run(): Promise<SyncOutcome> {
   return "done";
 }
 
+/** The server's refusal with its list of what is missing, so the officer knows what to fix. */
+function withMissing(err: ApiError): string {
+  const missing = (err.details as { missing?: Record<string, string> } | null)?.missing;
+  const labels = missing && typeof missing === "object" ? Object.values(missing) : [];
+  return labels.length ? `${err.message} Missing: ${labels.join(", ")}.` : err.message;
+}
+
 /** Thrown when an item cannot go yet (its lead or application has no server id): back off and retry. */
 class NotYet extends Error {}
 
@@ -91,7 +98,7 @@ async function sendQueue(): Promise<SyncOutcome> {
         const server = (err.details as any)?.server ?? null;
         await d.runAsync("UPDATE leads SET conflict = 1, server_data = ? WHERE client_ref = ?", JSON.stringify(server), item.lead_ref);
       } else if (err instanceof ApiError && (err.status === 422 || err.status === 404)) {
-        const message = err.status === 404 ? NOT_AVAILABLE : err.message;
+        const message = err.status === 404 ? NOT_AVAILABLE : withMissing(err);
         await d.runAsync("UPDATE leads SET parked_error = ? WHERE client_ref = ?", message, item.lead_ref);
         await d.runAsync("UPDATE queue SET last_error = ? WHERE id = ?", message, item.id);
       } else {

@@ -9,7 +9,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/events";
-import { DOC_GROUPS, expiryApplies, listsMissing, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
+import { DOC_GROUPS, expiryApplies, fixWhere, listsMissing, missingItems, stepsFor, type StepSpec } from "@/lib/forms";
 import { useListsRefresh } from "@/lib/useListsRefresh";
 import { documentsOf, getLookups, saveLeadDraft, type LeadData, type LocalLead } from "@/lib/store";
 import { colors, radius, space } from "@/theme";
@@ -106,7 +106,13 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
     lookups.required ?? {},
     lookups.shareholder_required ?? {}
   );
-  const missingHere = step.fields.filter((f) => missing[f.name]).length;
+  // What is still missing on this step, by name (fields, its documents, shareholders).
+  const missingHere = Object.entries(missing)
+    .filter(([key]) => {
+      const place = fixWhere(lead.data.customer_type, key);
+      return place?.kind === "step" && place.index === index;
+    })
+    .map(([, label]) => label);
 
   const rowsState = step.rows?.kind === "bank" ? ([bank, setBank] as const) : ([holders, setHolders] as const);
 
@@ -125,14 +131,20 @@ export function LeadForm({ lead, startStep = 0, askLocation = false }: { lead: L
           {!editable ? (
             <Banner tone="amber" icon="lock-outline" title="This lead can no longer be edited" body="It has been submitted. A reviewer can send it back if something must change." />
           ) : null}
-          {lead.parked_error ? <Banner tone="red" icon="alert-circle-outline" title="The server refused the last change" body={lead.parked_error} /> : null}
+          {lead.parked_error ? (
+            <Banner tone="red" icon="alert-circle-outline" title="The server refused the last change" body={lead.parked_error}>
+              <View style={{ paddingTop: space.sm }}>
+                <Button label="Show what to fix" icon="format-list-checks" tone="secondary" onPress={() => router.push({ pathname: "/lead/[ref]/review", params: { ref: lead.client_ref } })} />
+              </View>
+            </Banner>
+          ) : null}
           {index === 0 ? <VisitLocation lead={lead} ask={askLocation && editable} /> : null}
 
           {step.fields.length ? (
             <Section
               title={step.title}
               icon={STEP_ICON[step.key]}
-              hint={missingHere ? `${missingHere} required ${missingHere === 1 ? "field is" : "fields are"} still empty.` : "All required fields are filled in."}
+              hint={missingHere.length ? `Still needed here: ${missingHere.join(", ")}.` : "All required fields are filled in."}
             >
               <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.lg, rowGap: space.lg }}>
                 {step.fields

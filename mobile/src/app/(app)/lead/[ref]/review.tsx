@@ -1,12 +1,13 @@
 /** Review and submit: what is still missing, by the server's rules; Submit only when nothing is. */
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomBar, Card, Page, ScreenHeader } from "@/components/Screen";
 import { toast } from "@/components/Toast";
 import { Banner, Button, Icon, Text } from "@/components/ui";
 import { missingForSubmit } from "@/lib/applications";
+import { fixWhere, type FixPlace } from "@/lib/forms";
 import { useStore } from "@/lib/events";
 import { applicationsOf, documentsOf, getLead, getLookups, leadName, submitLead } from "@/lib/store";
 import { syncNow } from "@/lib/sync";
@@ -26,6 +27,12 @@ export default function Review() {
   const items = Object.entries(missing);
   const editable = lead.status === "draft" || lead.status === "sent_back";
   const noLists = !lookups.required;
+  const type = lead.data.customer_type;
+  const openFix = (place: FixPlace | null) => {
+    if (!place) return;
+    if (place.kind === "step") router.push({ pathname: "/lead/[ref]/edit", params: { ref, step: String(place.index) } });
+    else router.push({ pathname: "/lead/[ref]/application", params: { ref, app: apps.find((a) => a.status !== "deleted")?.client_ref ?? "" } });
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -54,12 +61,40 @@ export default function Review() {
             {items.length ? (
               <>
                 <Text variant="title">Still missing ({items.length})</Text>
-                {items.map(([key, label]) => (
-                  <View key={key} style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
-                    <Icon name="alert-circle-outline" size={20} color={colors.red} />
-                    <Text>{label}</Text>
-                  </View>
-                ))}
+                <Text variant="caption" color={colors.slate}>
+                  Tap an item to go to where it is filled in. Submit opens once the list is empty.
+                </Text>
+                {items.map(([key, label]) => {
+                  const place = fixWhere(type, key);
+                  return (
+                    <Pressable
+                      key={key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${label}. ${place ? `Fill it in on ${place.title}.` : ""}`}
+                      onPress={() => openFix(place)}
+                      style={({ pressed }) => ({
+                        flexDirection: "row",
+                        gap: space.sm,
+                        alignItems: "center",
+                        paddingVertical: space.sm,
+                        borderTopWidth: 1,
+                        borderColor: colors.line,
+                        opacity: pressed ? 0.6 : 1,
+                      })}
+                    >
+                      <Icon name="alert-circle-outline" size={22} color={colors.red} />
+                      <View style={{ flex: 1 }}>
+                        <Text variant="bodyBold">{label}</Text>
+                        {place ? (
+                          <Text variant="caption" color={colors.slate}>
+                            {place.kind === "step" ? `Customer details, step ${place.index + 1}: ${place.title}` : place.title}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {place ? <Icon name="chevron-right" size={22} color={colors.slate} /> : null}
+                    </Pressable>
+                  );
+                })}
               </>
             ) : (
               <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>

@@ -51,20 +51,25 @@ describe("missingForSubmit mirrors the server's completeness", () => {
   const photo = [{ doc_type: "photograph", shareholder_id: null }];
   const app = (data: object, status = "draft") => ({ status, data });
 
-  it("needs no application for a new customer, but checks every open one when there is one", () => {
-    expect(missingForSubmit(lead("new"), photo, [], required)).toEqual({});
+  it("needs at least one loan application, as the server refuses a submit without one", () => {
+    expect(missingForSubmit(lead("new"), photo, [], required)).toEqual({ application: "At least one loan application" });
+    // A deleted application does not count.
+    expect(missingForSubmit(lead("new"), photo, [app({ loan_product_id: 1, amount: "5", months: "3" }, "deleted")], required)).toEqual({ application: "At least one loan application" });
+  });
+
+  it("checks every open application", () => {
     expect(missingForSubmit(lead("new"), photo, [app({ loan_product_id: 1, amount: "1000" })], required)).toEqual({ months: "Months" });
     // A submitted application is not open: only open ones count.
     expect(missingForSubmit(lead("new"), photo, [app({}, "submitted")], required)).toEqual({});
   });
 
   it("a repeat loan needs a complete application and no customer fields", () => {
-    expect(missingForSubmit(lead("existing", {}), [], [], required)).toEqual({ loan_product_id: "Loan product", amount: "Amount", months: "Months" });
+    expect(missingForSubmit(lead("existing", {}), [], [], required)).toEqual({ loan_product_id: "Loan product", amount: "Amount", months: "Months", application: "At least one loan application" });
     expect(missingForSubmit(lead("existing", {}), [], [app({ loan_product_id: 1, amount: "5", months: "3" })], required)).toEqual({});
   });
 
   it("reports customer fields and documents for a new customer", () => {
-    expect(missingForSubmit(lead("new", {}), [], [], required)).toEqual({ Firstname: "First name", "doc:photograph": "Photograph" });
+    expect(missingForSubmit(lead("new", {}), [], [app({ loan_product_id: 1, amount: "5", months: "3" })], required)).toEqual({ Firstname: "First name", "doc:photograph": "Photograph" });
   });
 });
 

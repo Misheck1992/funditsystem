@@ -316,6 +316,24 @@ export function checkPhone(value: string, pattern: string, codes: string[]): str
   return null;
 }
 
+export type FixPlace = { kind: "step"; index: number; title: string } | { kind: "application"; title: string };
+
+/** Where the officer fixes a missing item (a key of missingItems / missingForSubmit or the server's list). */
+export function fixWhere(type: string, key: string): FixPlace | null {
+  const steps = stepsFor(type);
+  const at = (i: number): FixPlace | null => (i >= 0 ? { kind: "step", index: i, title: steps[i].title } : null);
+  if (key.startsWith("doc:")) {
+    const doc = key.slice(4);
+    if (DOC_GROUPS.application.includes(doc)) return { kind: "application", title: "Loan application" };
+    return at(steps.findIndex((s) => s.docs && s.docs !== "application" && DOC_GROUPS[s.docs].includes(doc)));
+  }
+  if (key.startsWith("shareholders:") || key === "shareholder_details") return at(steps.findIndex((s) => s.rows?.kind === "shareholders"));
+  const step = steps.findIndex((s) => s.fields.some((f) => f.name === key));
+  if (step >= 0) return at(step);
+  // Anything else the server lists is the loan application or one of its terms.
+  return { kind: "application", title: "Loan application" };
+}
+
 /** As the admin's customer form: the ID's expiry date is asked for any ID type but a national ID card. */
 export function expiryApplies(details: Record<string, any>): boolean {
   const t = String(details.IDType ?? "").trim();

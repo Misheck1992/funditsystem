@@ -1,4 +1,4 @@
-import { BUSINESS_STEPS, checkPhone, listsMissing, phoneCodesFor, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, joinPhone, missingItems, optionsFor, splitPhone, type StepSpec } from "../forms";
+import { BUSINESS_STEPS, checkPhone, fixWhere, listsMissing, phoneCodesFor, DOC_GROUPS, enumOptions, expiryApplies, INDIVIDUAL_STEPS, joinPhone, missingItems, optionsFor, splitPhone, type StepSpec } from "../forms";
 
 // application/config/crm.php, crm_required
 const REQUIRED = {
@@ -185,5 +185,26 @@ describe("lists the tablet has not downloaded yet", () => {
     const old = { ...full, enums: { ...full.enums, nature_of_business: undefined as any, industry_sector: [] } };
     expect(listsMissing(business, old)).toEqual(["nature_of_business", "industry_sector"]);
     expect(listsMissing(business, { ...full, countries: [] })).toEqual(["countries"]);
+  });
+});
+
+describe("every missing item says where to fix it", () => {
+  it("a customer field, document, branch or ID expiry opens its step", () => {
+    expect(fixWhere("individual", "Firstname")).toEqual({ kind: "step", index: 0, title: "Personal" });
+    expect(fixWhere("individual", "kinPhonenumber")).toMatchObject({ kind: "step", title: "Next of kin" });
+    expect(fixWhere("individual", "ExpiryDate")).toMatchObject({ kind: "step", title: INDIVIDUAL_STEPS.find((s) => s.key === "kyc")!.title });
+    expect(fixWhere("individual", "doc:photograph")).toMatchObject({ kind: "step", title: INDIVIDUAL_STEPS.find((s) => s.key === "kyc")!.title });
+    expect(fixWhere("individual", "branch_id")).toMatchObject({ kind: "step" });
+  });
+  it("shareholders open the shareholders step; business documents the documents step", () => {
+    const sh = BUSINESS_STEPS.findIndex((s) => s.key === "shareholders");
+    expect(fixWhere("business", "shareholders:1")).toMatchObject({ kind: "step", index: sh });
+    expect(fixWhere("business", "shareholder_details")).toMatchObject({ kind: "step", index: sh });
+    expect(fixWhere("business", "doc:company_certificate")).toMatchObject({ kind: "step", title: "Documents" });
+  });
+  it("the loan application and its terms open the application", () => {
+    expect(fixWhere("individual", "application")).toEqual({ kind: "application", title: "Loan application" });
+    expect(fixWhere("business", "loan_product_id")).toEqual({ kind: "application", title: "Loan application" });
+    expect(fixWhere("individual", "doc:payslip")).toEqual({ kind: "application", title: "Loan application" });
   });
 });
