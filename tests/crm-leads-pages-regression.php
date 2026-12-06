@@ -252,6 +252,8 @@ $h=$step_html($bl,'shareholders');
 check_sales(strpos($h,'<select class="form-control" name="nationality[]"')!==false&&strpos($h,'<option value="894"')!==false&&strpos($h,'value="DRIVER_LICENSE"')!==false&&strpos($h,'value="Bishop"')!==false,'Shareholder nationality, ID type and title are the admin form\'s selects');
 $h=$step_html($bi,'application');
 check_sales(strpos($h,'<option value="159"')!==false&&strpos($h,'name="crb_search"')!==false&&strpos($h,'name="pacra_search"')!==false&&preg_match('/<select[^>]*name="previous_facilities"/',$h)&&strpos($h,'Processing Fee (%)')!==false&&strpos($h,'<option value="January"')!==false,'Application: currency by id, CRB/PACRA/previous facilities Yes/No, fee in %, month names');
+$y=(int)date('Y');
+check_sales(preg_match('/<select[^>]*name="year\[\]"/',$h)&&strpos($h,'<option value="'.$y.'"')<strpos($h,'<option value="'.($y-1).'"')&&strpos($h,'<option value="'.($y-9).'"')!==false&&strpos($h,'<option value="'.($y+1).'"')===false,'Statement year: a list from this year back ten years, newest first');
 $draft_app=(object)array('id'=>44,'reference'=>'LA-2612-00044','status'=>'draft','statements'=>array());
 $appview=$view('crm/lead_form.php',array('lead'=>$bi,'step'=>'application','steps'=>array('application'=>'A'),'application'=>$draft_app)+$common);
 check_sales(strpos($appview,'Crm_leads/delete_application/'.$bi->id)!==false&&strpos($appview,'Delete this application')!==false,'Draft application shows a delete button');

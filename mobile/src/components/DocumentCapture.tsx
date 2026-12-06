@@ -24,6 +24,7 @@ export function DocumentCapture({
   shareholderId = null,
   required,
   disabled,
+  ensureApplication,
 }: {
   leadRef: string;
   docType: string;
@@ -34,6 +35,8 @@ export function DocumentCapture({
   shareholderId?: number | null;
   required?: boolean;
   disabled?: boolean;
+  /** For a loan application not saved yet: saves it as a draft and returns its ref (null if it cannot be saved). */
+  ensureApplication?: () => Promise<string | null>;
 }) {
   const [busy, setBusy] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -45,7 +48,9 @@ export function DocumentCapture({
     setBusy(true);
     try {
       const file = await stored();
-      await addDocument(leadRef, { doc_type: docType, uri: file.uri, bytes: file.bytes, application_ref: applicationRef, shareholder_id: shareholderId });
+      const appRef = applicationRef ?? (ensureApplication ? await ensureApplication() : null);
+      if (ensureApplication && !appRef) return;
+      await addDocument(leadRef, { doc_type: docType, uri: file.uri, bytes: file.bytes, application_ref: appRef, shareholder_id: shareholderId });
       toast(`${DOC_LABELS[docType] ?? docType} added`);
     } catch (err) {
       toast(err instanceof Error ? err.message : "The document could not be saved.", "failure");

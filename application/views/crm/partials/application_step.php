@@ -33,7 +33,7 @@ $area=function($name,$label) use($a,$esc){return '<div class="col-md-6"><div cla
 <?php $stmts=($app && !empty($app->statements))?$app->statements:array((object)array('month'=>'','year'=>'','credit'=>'','debit'=>''));
 foreach($stmts as $s): ?><div class="row statement-row">
 <div class="col-md-3"><select class="form-control" name="month[]"><option value="">Month</option><?php foreach($enums['month'] as $mo): ?><option value="<?= $esc($mo) ?>" <?= (string)$s->month===$mo?'selected':'' ?>><?= $esc($mo) ?></option><?php endforeach; ?></select></div>
-<div class="col-md-3"><input class="form-control" name="year[]" placeholder="Year" value="<?= $esc($s->year) ?>"></div>
+<div class="col-md-3"><select class="form-control" name="year[]"><option value="">Year</option><?php for($yr=(int)date('Y'); $yr>(int)date('Y')-10; $yr--): ?><option value="<?= $yr ?>" <?= (string)$s->year===(string)$yr?'selected':'' ?>><?= $yr ?></option><?php endfor; ?></select></div>
 <div class="col-md-3"><input type="number" step="any" class="form-control" name="credit[]" placeholder="Credit" value="<?= $esc($s->credit) ?>"></div>
 <div class="col-md-3"><input type="number" step="any" class="form-control" name="debit[]" placeholder="Debit" value="<?= $esc($s->debit) ?>"></div></div>
 <?php endforeach; ?></div><button type="button" class="btn btn-sm btn-light m-t-10" id="add-statement-row">Add month</button></div></div>

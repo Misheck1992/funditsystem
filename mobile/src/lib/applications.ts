@@ -70,6 +70,11 @@ export function offTakers(customers: Customer[]): Customer[] {
   return customers.filter((c) => c.type === "business" && c.category === "off_taker" && (c.approval_status ?? "").toLowerCase() === "approved");
 }
 
+/** Bank statement years: this year back ten years, newest first (the server refuses a future year). */
+export function statementYears(now: Date = new Date()): string[] {
+  return Array.from({ length: 10 }, (_, i) => String(now.getFullYear() - i));
+}
+
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const given = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
 const numeric = (v: unknown) => /^-?\d+(\.\d+)?$/.test(String(v).trim());

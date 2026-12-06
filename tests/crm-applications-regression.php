@@ -58,7 +58,7 @@ foreach (array(
 ) as $label=>$case) throws_rule(function() use($a,$lid,$fa,$case){$a->save_application($lid,$case[0],$fa,5);},'Application refuses '.$label,$case[1]);
 $a->save_statements($fa,array(array('month'=>'November','year'=>'2026','credit'=>'900','debit'=>'400')),5);
 check_sales($db->where('application_id',$fa)->get('crm_loan_application_statements')->row()->month==='November','Statement month as the admin names it');
-foreach (array('short month'=>array(array('month'=>'Nov'),'month'),'two-digit year'=>array(array('month'=>'May','year'=>'26'),'year'),'text credit'=>array(array('month'=>'May','credit'=>'lots'),'credit')) as $label=>$case) {
+foreach (array('short month'=>array(array('month'=>'Nov'),'month'),'two-digit year'=>array(array('month'=>'May','year'=>'26'),'year'),'a future year'=>array(array('month'=>'May','year'=>(string)((int)date('Y')+1)),'year'),'text credit'=>array(array('month'=>'May','credit'=>'lots'),'credit')) as $label=>$case) {
     throws_rule(function() use($a,$fa,$case){$a->save_statements($fa,array($case[0]),5);},'Statement refuses '.$label,$case[1]);
 }
 $db->where('application_id',$fa)->delete('crm_loan_application_statements'); $db->where('id',$fa)->delete('crm_loan_applications'); // later checks count this lead's applications

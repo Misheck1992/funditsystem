@@ -103,6 +103,7 @@ class Crm_formats
     {
         $this->lists('statement', $row);
         if (isset($row['year']) && !self::blank($row['year']) && !preg_match('/^\d{4}$/', trim((string) $row['year']))) self::fail('Statement year must be four digits.');
+        if (isset($row['year']) && !self::blank($row['year']) && (int) $row['year'] > (int) date('Y')) self::fail('Statement year cannot be in the future.');
         foreach (array('credit' => 'Credit', 'debit' => 'Debit') as $f => $label) {
             if (isset($row[$f]) && !self::blank($row[$f]) && !is_numeric($row[$f])) self::fail('Statement ' . strtolower($label) . ' must be a number.');
         }

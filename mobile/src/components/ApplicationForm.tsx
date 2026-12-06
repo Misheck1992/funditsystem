@@ -7,7 +7,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { applicationFieldsFor, checkAgainstProduct, offTakers, type Customer, type LoanProduct } from "@/lib/applications";
+import { applicationFieldsFor, checkAgainstProduct, offTakers, statementYears, type Customer, type LoanProduct } from "@/lib/applications";
 import { useStore } from "@/lib/events";
 import { DOC_GROUPS } from "@/lib/forms";
 import { useListsRefresh } from "@/lib/useListsRefresh";
@@ -52,16 +52,25 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
   const maxKb = lookups.upload_max_kb ?? 5120;
   const set = (k: string) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
 
-  async function save(then: "stay" | "back") {
+  /** Saves what is on screen; returns the application's ref, or null when it cannot be saved yet. */
+  async function store(): Promise<string | null> {
     const problems = checkAgainstProduct(product, values);
     setErrors(problems);
-    if (problems.length) return;
+    if (problems.length) {
+      toast("Fix the amount, term or interest shown in red first.", "failure");
+      return null;
+    }
+    const rows = statements.filter((s) => Object.values(s).some((v) => v.trim() !== ""));
+    const data = { ...(app?.data ?? {}), ...values, loan_product_id: values.loan_product_id ? Number(values.loan_product_id) : null, statements: rows };
+    const ref = await saveApplication(lead.client_ref, appRef, data);
+    setAppRef(ref);
+    return ref;
+  }
+
+  async function save(then: "stay" | "back") {
     setSaving(true);
     try {
-      const rows = statements.filter((s) => Object.values(s).some((v) => v.trim() !== ""));
-      const data = { ...(app?.data ?? {}), ...values, loan_product_id: values.loan_product_id ? Number(values.loan_product_id) : null, statements: rows };
-      const ref = await saveApplication(lead.client_ref, appRef, data);
-      setAppRef(ref);
+      if (!(await store())) return;
       if (then === "back") router.back();
       else toast("Application saved");
     } catch (err) {
@@ -178,7 +187,13 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Field label="Year" keyboardType="number-pad" value={s.year} onChangeText={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, year: v } : r)))} />
+                    <Select
+                      label="Year"
+                      value={s.year || null}
+                      options={statementYears().map((y) => ({ slug: y, name: y }))}
+                      onChange={(v) => setStatements((rows) => rows.map((r, j) => (j === i ? { ...r, year: v ?? "" } : r)))}
+                      icon="calendar-outline"
+                    />
                   </View>
                 </View>
                 <View style={{ flexDirection: "row", gap: space.sm }}>
@@ -197,14 +212,19 @@ export function ApplicationForm({ lead, app }: { lead: LocalLead; app: LocalAppl
             ) : null}
           </Section>
 
-          <Section title="Supporting documents">
-            {appRef ? (
-              DOC_GROUPS.application.map((t) => (
-                <DocumentCapture key={t} leadRef={lead.client_ref} docType={t} docs={docs} maxKb={maxKb} applicationRef={appRef} disabled={!editable} />
-              ))
-            ) : (
-              <Text color={colors.slate}>Save the application first, then attach payslips, statements, records and collateral photos.</Text>
-            )}
+          <Section title="Supporting documents" hint={appRef ? undefined : "Attaching a document saves this application as a draft."}>
+            {DOC_GROUPS.application.map((t) => (
+              <DocumentCapture
+                key={t}
+                leadRef={lead.client_ref}
+                docType={t}
+                docs={docs}
+                maxKb={maxKb}
+                applicationRef={appRef}
+                ensureApplication={appRef ? undefined : store}
+                disabled={!editable}
+              />
+            ))}
           </Section>
 
           {editable && appRef && (!app?.status || app.status === "draft") ? (

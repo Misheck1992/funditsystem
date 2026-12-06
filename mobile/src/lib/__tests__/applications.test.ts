@@ -108,3 +108,12 @@ describe("offTakers: only the officer's own approved off-takers", () => {
     expect(offTakers(list).map((x) => x.id)).toEqual([1, 5]);
   });
 });
+
+it("statement years: this year back ten years, newest first, as the CRM page offers them", () => {
+  const { statementYears } = require("../applications");
+  const years = statementYears(new Date(2026, 11, 6));
+  expect(years[0]).toBe("2026");
+  expect(years).toHaveLength(10);
+  expect(years[9]).toBe("2017");
+  expect(years).not.toContain("2027");
+});
