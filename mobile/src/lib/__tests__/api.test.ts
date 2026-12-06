@@ -28,6 +28,37 @@ it("turns a network failure into OfflineError", async () => {
   await expect(api.get("bootstrap")).rejects.toBeInstanceOf(OfflineError);
 });
 
+describe("a request that never answers (a dead connection) gives up instead of holding the queue", () => {
+  // fetch that only ends when aborted, as a connection to a stopped server behind a tunnel behaves
+  const hang = () =>
+    (global.fetch = jest.fn(
+      (_url: string, init: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new Error("Aborted"))))
+    ) as any);
+  afterEach(() => jest.useRealTimers());
+
+  it("a JSON request ends as no signal after 30 seconds", async () => {
+    jest.useFakeTimers();
+    hang();
+    const p = api.post("lead_details/1", { a: 1 }).catch((e) => e);
+    await jest.advanceTimersByTimeAsync(29_000);
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+    await jest.advanceTimersByTimeAsync(1_500);
+    expect(await p).toBeInstanceOf(OfflineError);
+  });
+
+  it("an upload gets longer, 2 minutes, for a slow line", async () => {
+    jest.useFakeTimers();
+    hang();
+    let done = false;
+    const p = api.upload("lead_document/1", new FormData()).catch((e) => ((done = true), e));
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(done).toBe(false);
+    await jest.advanceTimersByTimeAsync(61_000);
+    expect(await p).toBeInstanceOf(OfflineError);
+  });
+});
+
 it("sends the token as a Bearer header, and JSON bodies as JSON", async () => {
   mockSecure["auth.token"] = "t0k";
   reply(200, { ok: true });

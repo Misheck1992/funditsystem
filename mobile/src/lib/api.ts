@@ -53,6 +53,9 @@ async function parse(res: Response) {
   return json;
 }
 
+export const REQUEST_TIMEOUT_MS = 30_000;
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
 export async function request<T = any>(
   method: "GET" | "POST",
   path: string,
@@ -71,14 +74,26 @@ export async function request<T = any>(
     payload = JSON.stringify(body);
   }
 
+  // A connection that never answers (a stopped server, a dead line) must not hold the send queue
+  // forever: after the limit it counts as no signal, and the next run tries again.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), payload instanceof FormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/${path}`, { method, headers, body: payload });
+    res = await fetch(`${API_URL}/${path}`, { method, headers, body: payload, signal: abort.signal });
   } catch {
+    clearTimeout(timer);
     throw new OfflineError();
   }
   try {
-    return await parse(res);
+    try {
+      return await parse(res);
+    } catch (err) {
+      if (abort.signal.aborted) throw new OfflineError();
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 401 && headers.Authorization && !token) {
       if (err.code === "revoked") {

@@ -162,6 +162,14 @@ it("a failed submit is dropped when the lead is edited, so it is submitted again
 });
 
 it("a document uploads with its server ids and its photo is deleted afterwards", async () => {
+  // The tablet's FormData keeps each part as given (Node's would turn the file object into text).
+  const realFormData = global.FormData;
+  (global as any).FormData = class {
+    _parts: [string, unknown][] = [];
+    append(k: string, v: unknown) {
+      this._parts.push([k, v]);
+    }
+  };
   const ref = await createLead("individual", {});
   await addDocument(ref, { doc_type: "id_front", uri: "file:///doc/field-docs/a.jpg", bytes: 1000 });
   post.mockResolvedValueOnce({ lead: serverLead(41, ref, "t1") });
@@ -170,8 +178,16 @@ it("a document uploads with its server ids and its photo is deleted afterwards",
   }));
   await syncNow();
   expect(upload.mock.calls[0][0]).toBe("document_upload/41");
+  // Expo's fetch sends a file only as an expo-file-system File (it reads its bytes); a bare
+  // {uri, name, type} is refused on the tablet before anything is sent.
+  const form = upload.mock.calls[0][1];
+  const parts: [string, any][] = (form as any)._parts ?? [...(form as any).entries()];
+  const file = parts.find(([k]) => k === "file")![1];
+  expect(file.uri).toBe("file:///doc/field-docs/a.jpg");
+  expect(typeof file.delete).toBe("function"); // the File object itself, not a plain descriptor
   expect(mockFileDelete).toHaveBeenCalled();
   expect(await waitingCount()).toBe(0);
+  global.FormData = realFormData;
 });
 
 it("refresh removes a lead the server deleted", async () => {

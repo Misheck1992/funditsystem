@@ -207,9 +207,9 @@ async function send(d: Db, item: QueueItem): Promise<void> {
       const doc = await getDocument(need(item.item_ref));
       if (!doc || doc.server_id || !doc.uri) return;
       const form = new FormData();
-      const type = doc.uri.toLowerCase().endsWith(".pdf") ? "application/pdf" : doc.uri.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
-      // React Native's FormData takes {uri, name, type} for a file on the device.
-      form.append("file", { uri: doc.uri, name: doc.uri.split("/").pop() || "document", type } as any);
+      // Expo's fetch (which replaces React Native's) sends a file only as an expo-file-system File, whose
+      // bytes it reads; React Native's {uri, name, type} is refused before anything leaves the tablet.
+      form.append("file", new File(doc.uri) as unknown as Blob);
       form.append("doc_type", doc.doc_type);
       form.append("client_ref", doc.client_ref);
       if (doc.application_ref) form.append("application_id", String(need((await getApplication(doc.application_ref))?.server_id)));
